@@ -1,0 +1,2917 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>色彩轉換編輯器</title>
+    <script>
+        if (location.hostname === 'localhost' && location.port === '8080') {
+            location.replace('http://127.0.0.1:8080' + location.pathname + location.search);
+        }
+    </script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: #1a1a2e;
+            color: #e0e0e0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        header {
+            flex-shrink: 0;
+            background: linear-gradient(135deg, #16213e, #0f3460);
+            padding: 6px 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        header h1 { font-size: 15px; color: #e94560; white-space:nowrap; margin-right:auto; }
+        .top-actions { display:flex;gap:3px;flex-shrink:0 }
+        .top-actions button { padding:2px 7px;font-size:11px;border:none;border-radius:3px;background:rgba(233,69,96,0.15);color:#e0e0e0;cursor:pointer;white-space:nowrap;transition:background 0.15s }
+        .top-actions button:hover { background:#e94560 }
+        .app {
+            display: flex;
+            gap: 0;
+            flex: 1;
+            min-height: 0;
+        }
+        .toolbar {
+            width: 260px;
+            background: #16213e;
+            padding: 16px;
+            overflow-y: auto;
+            border-right: 1px solid #0f3460;
+            flex-shrink: 0;
+        }
+        .canvas-area {
+            flex: 1;
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            background: #111;
+            position: relative;
+            overflow: hidden;
+        }
+        .canvas-wrapper {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .canvas-box {
+            position: relative;
+            display: inline-block;
+            line-height: 0;
+            font-size: 0;
+            transform-origin: 0 0;
+        }
+        #canvas {
+            display: block;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+        }
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .panel { margin-bottom: 18px; }
+        .panel-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #e94560;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+        label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 13px;
+        }
+        input[type="range"] {
+            width: 120px;
+            accent-color: #e94560;
+        }
+        input[type="color"] {
+            width: 36px;
+            height: 28px;
+            border: none;
+            cursor: pointer;
+            background: transparent;
+        }
+        input[type="text"], select {
+            width: 100%;
+            background: #0f3460;
+            border: 1px solid #1a1a4e;
+            color: #fff;
+            padding: 7px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+        button {
+            background: #e94560;
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.2s;
+            width: 100%;
+            margin-bottom: 6px;
+        }
+        button:hover { background: #c73652; }
+        button.secondary { background: #0f3460; }
+        button.secondary:hover { background: #16213e; }
+        button.active-tool { background: #e94560; box-shadow: 0 0 10px #e9456088; }
+        .shortcut { display:inline-block;min-width:18px;padding:0 4px;margin-right:4px;background:rgba(255,255,255,0.12);border-radius:3px;font-size:11px;text-align:center; }
+        .preview-row {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .preview-box {
+            flex: 1;
+            height: 36px;
+            border-radius: 6px;
+            border: 2px solid #333;
+        }
+        .drop-zone {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            pointer-events: none;
+        }
+        .drop-zone.hidden { display: none; }
+        .drop-zone .icon { font-size: 64px; margin-bottom: 12px; }
+        .drop-zone p { color: #666; font-size: 14px; }
+        .color-info {
+            position: absolute;
+            bottom: 12px;
+            right: 12px;
+            background: rgba(15,52,96,0.9);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            display: none;
+            backdrop-filter: blur(8px);
+        }
+        .color-info.show { display: flex; gap: 16px; }
+        .gallery-overlay { position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px) }
+        .gallery-modal { background:#1a1a2e;border:1px solid #333;border-radius:12px;padding:20px;width:90%;max-width:800px;max-height:80vh;overflow-y:auto }
+        .gallery-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px }
+        .gallery-item { border-radius:8px;overflow:hidden;cursor:pointer;border:2px solid transparent;transition:border-color 0.15s;position:relative }
+        .gallery-item:hover { border-color:#e94560 }
+        .gallery-item img { width:100%;display:block;aspect-ratio:auto }
+        .gallery-item .g-name { padding:4px 6px;font-size:11px;color:#aaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#0f0f23 }
+        .gallery-item .g-del { position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.6);border:none;color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;display:none;align-items:center;justify-content:center }
+        .gallery-item:hover .g-del { display:flex }
+        .gallery-item .g-del:hover { background:#e94560 }
+        .tag-row {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+        .tag {
+            background: #0f3460;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .tag:hover, .tag.active { background: #e94560; }
+        .channels {
+            display: flex;
+            gap: 4px;
+            margin-top: 6px;
+        }
+        .ch {
+            flex: 1;
+            text-align: center;
+            padding: 4px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .ch.r { background: rgba(239,68,68,0.25); color: #ef4444; }
+        .ch.g { background: rgba(34,197,94,0.25); color: #22c55e; }
+        .ch.b { background: rgba(59,130,246,0.25); color: #3b82f6; }
+        .slider-group { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .slider-group label { margin: 0; font-size: 12px; width: 22px; }
+        .slider-group input[type="range"] { flex: 1; }
+        .slider-group .val { width: 38px; text-align: right; font-size: 12px; color: #aaa; }
+        .val-input { width:50px;text-align:right;font-size:12px;background:#1a1a2e;color:#ddd;border:1px solid #333;border-radius:4px;padding:2px 4px;outline:none; }
+        .val-input:focus { border-color:#e94560; }
+        .palette { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 6px; }
+        .swatch {
+            width: 22px; height: 22px;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: border-color 0.2s, transform 0.15s;
+        }
+        .swatch:hover { border-color: #fff; transform: scale(1.2); }
+        input.file-input {
+            position: absolute;
+            width: 0; height: 0;
+            opacity: 0;
+        }
+        .tool-row {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        .tool-row button { flex: 1; font-size: 12px; padding: 6px 4px; }
+        .selection-badge {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(233,69,96,0.85);
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            display: none;
+            backdrop-filter: blur(8px);
+        }
+        .selection-badge.show { display: block; }
+        .brush-size-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .brush-size-row label { margin: 0; font-size: 11px; color: #aaa; }
+        .brush-size-row input { flex: 1; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>色彩轉換編輯器</h1>
+    <div class="top-actions">
+        <button onclick="manualSave()"><span class="shortcut">Ctrl+S</span>💾 儲存</button>
+        <button onclick="const n=prompt('專案名稱:','');if(n!==null)saveProject(n||'未命名')"><span class="shortcut">Ctrl+Alt+S</span>📁 另存新專案</button>
+        <button id="btnGallery" onclick="openGallery()"><span class="shortcut">H</span>🖼 歷史照片</button>
+        <button onclick="restoreFromLastSave()">↩ 還原</button>
+        <button onclick="exportImage('png')">⬇ PNG</button>
+        <button onclick="exportImage('jpg')">⬇ JPG</button>
+    </div>
+    <span id="currentProjectLabel" style="font-size:12px;color:#888;margin-left:10px"></span>
+    <span id="appVersion" style="font-size:11px;color:#666;margin-left:10px;background:#1a1a2e;border:1px solid #333;border-radius:4px;padding:2px 8px">v1.7</span>
+</header>
+
+<div class="app">
+    <aside class="toolbar">
+        <!-- Upload -->
+        <div class="panel">
+            <div class="panel-title">載入圖片</div>
+            <button onclick="document.getElementById('fileInput').click()"><span class="shortcut">O</span>選擇圖片</button>
+            <input type="file" id="fileInput" class="file-input" accept="image/*">
+        </div>
+
+        <!-- Selection Tools -->
+        <div class="panel">
+            <div class="panel-title">選取工具</div>
+            <div class="tool-row">
+                <button id="toolRect" class="active-tool" onclick="setTool('rect')"><span class="shortcut">R</span>矩形選取</button>
+                <button id="toolBrush" onclick="setTool('brush')"><span class="shortcut">B</span>筆刷選取</button>
+                <button id="toolMagic" onclick="setTool('magic')"><span class="shortcut">M</span>色彩選取</button>
+            </div>
+            <div style="font-size:10px;color:#666;margin-bottom:6px">Shift+拖曳 = 取消選取區域</div>
+            <div class="brush-size-row" id="brushSizeRow" style="display:none">
+                <label>筆刷大小 <span style="font-size:9px;color:#666">Ctrl+← / Ctrl+→</span></label>
+                <input type="range" id="brushSize" min="2" max="100" value="20">
+                <input class="val-input" id="brushSizeVal" type="number" min="2" max="100" value="20">
+            </div>
+            <div class="brush-size-row" id="magicTolRow" style="display:none">
+                <label>容許度 <span style="font-size:9px;color:#666">[ ] / Ctrl+← / Ctrl+→</span></label>
+                <input type="range" id="magicTolerance" min="1" max="100" value="30">
+                <input class="val-input" id="magicTolVal" type="number" min="1" max="100" value="30">
+            </div>
+            <div style="font-size:11px;color:#888;margin-bottom:6px" id="toolHint">在圖片上拖曳畫出矩形選取範圍</div>
+            <button class="secondary" onclick="clearSelection()"><span class="shortcut">Esc</span>清除選取</button>
+            <button class="secondary" onclick="invertSelection()"><span class="shortcut">I</span>反轉選取</button>
+        </div>
+
+        <!-- Color Picker -->
+        <div class="panel">
+            <div class="panel-title">色彩選擇器</div>
+            <label>
+                <input type="color" id="picker" value="#e94560">
+                <span id="pickerHex">#e94560</span>
+            </label>
+            <div class="preview-row">
+                <div class="preview-box" id="previewOld" style="background:#e94560"></div>
+                <div class="preview-box" id="previewNew" style="background:#e94560"></div>
+            </div>
+            <div class="channels" id="channels">
+                <div class="ch r">R:233</div>
+                <div class="ch g">G:69</div>
+                <div class="ch b">B:96</div>
+            </div>
+        </div>
+
+        <!-- Green Detection & Conversion -->
+        <div class="panel">
+            <div class="panel-title">綠色偵測與轉換</div>
+            <div class="slider-group">
+                <label style="color:#22c55e">模式</label>
+                <select id="greenMode" style="margin:0;flex:1">
+                    <option value="auto" selected>智慧偵測 (推薦)</option>
+                    <option value="hsv">HSV 色相</option>
+                    <option value="dominant">綠色優勢</option>
+                    <option value="sample">取樣偵測 (點擊圖片)</option>
+                </select>
+            </div>
+            <div class="slider-group">
+                <label style="color:#22c55e">H₁</label>
+                <input type="range" id="greenHueMin" min="0" max="359" value="40">
+                <input class="val-input" id="greenHueMinVal" type="number" min="0" max="359" value="40">
+            </div>
+            <div class="slider-group">
+                <label style="color:#22c55e">H₂</label>
+                <input type="range" id="greenHueMax" min="0" max="359" value="200">
+                <input class="val-input" id="greenHueMaxVal" type="number" min="0" max="359" value="200">
+            </div>
+            <div class="slider-group">
+                <label style="color:#22c55e">敏感度</label>
+                <input type="range" id="greenSatMin" min="2" max="40" value="8">
+                <input class="val-input" id="greenSatMinVal" type="number" min="2" max="40" value="8">
+            </div>
+            <div class="slider-group">
+                <label style="color:#22c55e">亮度門檻</label>
+                <input type="range" id="greenValMin" min="0" max="30" value="2">
+                <input class="val-input" id="greenValMinVal" type="number" min="0" max="30" value="2">
+            </div>
+            <div style="font-size:11px;color:#888;margin-bottom:6px">
+                智慧偵測規則：<br>
+                ① G 高於 R、B（純綠/黃綠/深綠/低飽和綠）——黃、橙、紅、藍不會誤判<br>
+                ② 你取樣過的顏色（🎯 連點多個；會比對色相＋飽和度＋亮度，所以點橄欖綠不會抓到黃色）<br>
+                橄欖/卡其/藍綠這類「G 不是最高通道」的綠，請用取樣加入。<br>
+                <b>敏感度</b>越低包含越多；偵測到的綠色一律完整轉紅。
+            </div>
+            <label style="justify-content:flex-start;gap:6px;font-size:12px;margin-top:6px">
+                <input type="checkbox" id="greenIncludeOlive" style="width:auto;accent-color:#22c55e" onchange="if(greenHighlight){updateGreenCount();drawOverlay();}">
+                <span>也抓橄欖/卡其/藍綠色系（可能誤抓偏黃色）</span>
+            </label>
+            <div class="tag-row green-presets">
+                <span class="tag active" data-preset="all" onclick="setGreenPreset('all')">全綠色</span>
+                <span class="tag" data-preset="green" onclick="setGreenPreset('green')">純綠</span>
+                <span class="tag" data-preset="lime" onclick="setGreenPreset('lime')">黃綠</span>
+                <span class="tag" data-preset="teal" onclick="setGreenPreset('teal')">青綠</span>
+            </div>
+            <div style="display:flex;gap:4px;margin-top:8px">
+                <button id="btnSampleGreen" class="secondary" onclick="toggleGreenSampling()" style="margin:0"><span class="shortcut">S</span>🎯 點擊取樣綠色</button>
+                <button class="secondary" onclick="clearGreenSamples()" style="margin:0;flex:0 0 74px">🗑 清除</button>
+            </div>
+            <div id="sampleInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
+            <div style="display:flex;gap:4px;margin-top:8px">
+                <button id="btnExcludeGreen" class="secondary" onclick="toggleGreenExcluding()" style="margin:0"><span class="shortcut">X</span>🚫 手動排除</button>
+                <button class="secondary" onclick="clearGreenExcludes()" style="margin:0;flex:0 0 74px">🗑 清除</button>
+            </div>
+            <div id="excludeInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
+            <div style="display:flex;gap:4px;margin-top:8px">
+                <button id="btnManualGreen" class="secondary" onclick="toggleGreenManualPaint()" style="margin:0"><span class="shortcut">A</span>✏️ 手動塗綠色</button>
+                <button id="btnManualErase" class="secondary" onclick="toggleGreenManualErase()" style="margin:0"><span class="shortcut">A</span>🧽 擦除</button>
+                <button class="secondary" onclick="undoGreenManual()" style="margin:0;flex:0 0 74px">↺ 復原</button>
+                <button class="secondary" onclick="clearGreenManual()" style="margin:0;flex:0 0 74px"><span class="shortcut">Q</span>🗑 清除</button>
+            </div>
+            <div id="manualInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
+            <div class="brush-size-row">
+                <label for="greenManualSize">標記粗細</label>
+                <input type="range" id="greenManualSize" min="1" max="60" value="8" oninput="setGreenManualSize(this.value)">
+                <input class="val-input" id="greenManualSizeVal" type="number" min="1" max="60" value="8" onchange="setGreenManualSize(this.value)">
+            </div>
+            <button id="btnDetectGreen" class="secondary" onclick="toggleGreenHighlight()"><span class="shortcut">D</span>🔍 偵測綠色</button>
+            <div class="brush-size-row">
+                <label for="greenHighlightColor">標記顏色</label>
+                <input type="color" id="greenHighlightColor" value="#ff00ff" oninput="setGreenHighlightColor(this.value)" style="flex:0 0 32px;height:26px;padding:0;background:none;border:1px solid #555">
+                <span style="font-size:9px;color:#666">選易看清的顏色</span>
+            </div>
+            <div id="greenCount" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
+            <button onclick="greenToRed()"><span class="shortcut">G</span>🔴 綠色轉紅色</button>
+            <button onclick="enhancedGreenToRed()" style="background:#b91c1c"><span class="shortcut">⇧G</span>🔴 加強版綠轉紅（完整）</button>
+            <div style="font-size:10px;color:#888">加強版：放寬色相範圍、含陰影與邊緣暈染，並把偵測到的綠色全部改為紅色。</div>
+        </div>
+
+        <!-- Adjustments -->
+        <div class="panel">
+            <div class="panel-title">影像調整 <span style="font-size:10px;color:#888;font-weight:400" id="adjustScopeLabel">(全圖)</span></div>
+            <div class="slider-group">
+                <label style="color:#ef4444">R</label>
+                <input type="range" id="chR" min="-255" max="255" value="0" style="accent-color:#ef4444">
+                <input class="val-input" id="chRVal" type="number" min="-255" max="255" value="0">
+            </div>
+            <div class="slider-group">
+                <label style="color:#22c55e">G</label>
+                <input type="range" id="chG" min="-255" max="255" value="0" style="accent-color:#22c55e">
+                <input class="val-input" id="chGVal" type="number" min="-255" max="255" value="0">
+            </div>
+            <div class="slider-group">
+                <label style="color:#3b82f6">B</label>
+                <input type="range" id="chB" min="-255" max="255" value="0" style="accent-color:#3b82f6">
+                <input class="val-input" id="chBVal" type="number" min="-255" max="255" value="0">
+            </div>
+            <div class="slider-group">
+                <label>☀</label>
+                <input type="range" id="brightness" min="-100" max="100" value="0">
+                <input class="val-input" id="brightVal" type="number" min="-100" max="100" value="0">
+            </div>
+            <div class="slider-group">
+                <label>◐</label>
+                <input type="range" id="contrast" min="-100" max="100" value="0">
+                <input class="val-input" id="contrastVal" type="number" min="-100" max="100" value="0">
+            </div>
+            <div class="slider-group">
+                <label>🎨</label>
+                <input type="range" id="saturation" min="-100" max="100" value="0">
+                <input class="val-input" id="satVal" type="number" min="-100" max="100" value="0">
+            </div>
+            <div class="slider-group">
+                <label>🌡</label>
+                <input type="range" id="temperature" min="-100" max="100" value="0">
+                <input class="val-input" id="tempVal" type="number" min="-100" max="100" value="0">
+            </div>
+            <div id="selHistory" style="margin-top:8px;display:none">
+                <div style="font-size:11px;color:#888;margin-bottom:4px">編輯過的選區（點按還原）</div>
+                <div id="selHistoryList" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+            </div>
+            <button class="secondary" onclick="resetAdjustments(); drawImage();">重置全部</button>
+            <button style="background:#7c3aed" onclick="revertToOriginal()"><span class="shortcut">Ctrl+Shift+F</span>🔙 回到原圖</button>
+        </div>
+
+        <!-- Filters -->
+        <div class="panel">
+            <div class="panel-title">濾鏡效果</div>
+            <div class="tag-row">
+                <span class="tag" onclick="applyFilter('none')">原始</span>
+                <span class="tag" onclick="applyFilter('grayscale')">灰階</span>
+                <span class="tag" onclick="applyFilter('sepia')">懷舊</span>
+                <span class="tag" onclick="applyFilter('invert')">反轉</span>
+                <span class="tag" onclick="applyFilter('vintage')">復古</span>
+                <span class="tag" onclick="applyFilter('cold')">冷色調</span>
+                <span class="tag" onclick="applyFilter('warm')">暖色調</span>
+                <span class="tag" onclick="applyFilter('dramatic')">戲劇</span>
+            </div>
+        </div>
+
+        <!-- Palette -->
+        <div class="panel">
+            <div class="panel-title">從圖片提取色盤</div>
+            <button class="secondary" onclick="extractPalette()">提取色盤</button>
+            <div class="palette" id="palette"></div>
+        </div>
+
+        <!-- Histogram -->
+        <div class="panel">
+            <div class="panel-title">色彩直方圖</div>
+            <canvas id="histogramCanvas" width="228" height="60"></canvas>
+        </div>
+
+        <!-- Undo / Redo -->
+        <div class="panel">
+            <div class="panel-title">操作歷史 <span style="font-size:10px;color:#888;font-weight:400" id="historyInfo"></span></div>
+            <div style="display:flex;gap:4px">
+                <button class="secondary" onclick="undo()" id="btnUndo" style="flex:1">↩ 撤回</button>
+                <button class="secondary" onclick="redo()" id="btnRedo" style="flex:1">重做 ↪</button>
+            </div>
+            <div style="font-size:11px;color:#666;margin-top:4px">Ctrl+Z 撤回 · Ctrl+Y 重做</div>
+        </div>
+    </aside>
+
+    <main class="canvas-area" id="canvasArea">
+        <div class="drop-zone" id="dropZone">
+            <div class="icon">🖼</div>
+            <p>拖放圖片到此處，或點擊左側「選擇圖片」</p>
+        </div>
+        <div class="canvas-wrapper" id="canvasWrapper">
+            <div class="canvas-box">
+                <canvas id="canvas" width="800" height="600"></canvas>
+                <canvas id="overlay" width="800" height="600"></canvas>
+            </div>
+        </div>
+        <div id="compareView" style="display:none;flex:1;min-width:0;align-items:center;justify-content:center;background:#111;border-left:2px solid #333;overflow:hidden;position:relative">
+            <div style="text-align:center;font-size:13px;color:#aaa;font-weight:600;position:absolute;top:8px;left:0;right:0">原圖</div>
+            <div id="compareBox" class="canvas-box" style="margin-top:16px">
+                <canvas id="compareOriginal" style="border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,0.5)"></canvas>
+            </div>
+        </div>
+        <div style="position:absolute;top:12px;right:12px;display:flex;gap:6px;align-items:center">
+            <div style="display:flex;gap:2px;background:rgba(15,52,96,0.9);border-radius:6px;padding:2px">
+                <button onclick="zoomIn()" style="width:30px;height:28px;font-size:16px;padding:0;margin:0;border-radius:4px">+</button>
+                <span id="zoomLevel" style="font-size:11px;color:#aaa;display:flex;align-items:center;padding:0 6px;min-width:40px;justify-content:center">100%</span>
+                <button onclick="zoomOut()" style="width:30px;height:28px;font-size:16px;padding:0;margin:0;border-radius:4px">-</button>
+                <button onclick="zoomReset()" style="width:30px;height:28px;font-size:11px;padding:0;margin:0;border-radius:4px">FIT</button>
+            </div>
+            <button class="secondary" id="btnCompare" onclick="toggleCompare()" style="width:auto;padding:6px 14px;margin:0;font-size:12px"><span class="shortcut">C</span>🔍 對比原圖</button>
+        </div>
+        <div class="selection-badge" id="selectionBadge">已選取區域</div>
+        <div class="color-info" id="colorInfo">
+            <span id="infoPixel">RGB(0,0,0)</span>
+            <span id="infoHex">#000000</span>
+            <span id="infoPos">0,0</span>
+        </div>
+    </main>
+
+    <!-- Gallery Modal -->
+    <div class="gallery-overlay" id="galleryOverlay" style="display:none" onclick="if(event.target===this)closeGallery()">
+        <div class="gallery-modal">
+            <div style="position:sticky;top:0;z-index:5;background:#1a1a2e;display:flex;justify-content:space-between;align-items:center;padding-bottom:12px">
+                <div style="font-size:16px;font-weight:600">歷史照片</div>
+                <button onclick="closeGallery()" style="background:none;border:none;font-size:20px;color:#aaa;cursor:pointer">✕</button>
+            </div>
+            <div class="gallery-grid" id="galleryGrid"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const overlayCanvas = document.getElementById('overlay');
+const octx = overlayCanvas.getContext('2d');
+const canvasWrapper = document.getElementById('canvasWrapper');
+let originalImage = null;
+let originalImageSrc = null;
+let trueOriginalImage = null;
+let trueOriginalSrc = null;
+let baseImageData = null;
+let currentFilter = 'none';
+let currentAdjustments = { chR: 0, chG: 0, chB: 0, brightness: 0, contrast: 0, saturation: 0, temperature: 0 };
+let currentProjectId = null; // null = no gallery project loaded
+let currentProjectName = '';
+let selectionHistory = [];
+let _historyDirty = true;
+let _historyEditIdx = null;
+
+// --- Selection State ---
+let activeTool = 'rect';
+let selectionMask = null;
+let isSelecting = false;
+let selStart = null;
+let selEnd = null;
+let rectSubtract = false;
+let brushRadius = 20;
+let magicTolerance = 30;
+let marchingAntsTimer = null;
+
+function makeAdjustmentLabel(adj, fallbackNum) {
+    const parts = [];
+    if (adj.chR) parts.push(`R:${adj.chR>0?'+':''}${adj.chR}`);
+    if (adj.chG) parts.push(`G:${adj.chG>0?'+':''}${adj.chG}`);
+    if (adj.chB) parts.push(`B:${adj.chB>0?'+':''}${adj.chB}`);
+    if (adj.brightness) parts.push(`亮${adj.brightness>0?'+':''}${adj.brightness}`);
+    if (adj.contrast) parts.push(`對${adj.contrast>0?'+':''}${adj.contrast}`);
+    if (adj.saturation) parts.push(`飽${adj.saturation>0?'+':''}${adj.saturation}`);
+    if (adj.temperature) parts.push(`溫${adj.temperature>0?'+':''}${adj.temperature}`);
+    return parts.join(' ') || `選區 #${fallbackNum}`;
+}
+
+function selectionMasksEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+}
+
+function saveSelectionToHistory() {
+    if (!hasSelection()) return;
+    if (!_historyDirty) {
+        const editIdx = _historyEditIdx !== null ? _historyEditIdx : 0;
+        if (selectionHistory[editIdx]) {
+            selectionHistory[editIdx].adjustments = { ...currentAdjustments };
+            selectionHistory[editIdx].label = makeAdjustmentLabel(currentAdjustments, editIdx + 1);
+            document.getElementById('adjustScopeLabel').textContent = selectionHistory[editIdx].label ? `(${selectionHistory[editIdx].label})` : '(選區)';
+            updateSelectionHistoryUI();
+            return;
+        }
+    }
+    if (selectionHistory.length) {
+        const cur = selectionMask;
+        for (let i = 0; i < selectionHistory.length; i++) {
+            const it = selectionHistory[i];
+            if (it.w === canvas.width && it.h === canvas.height && it.mask && it.mask.length === cur.length && selectionMasksEqual(cur, it.mask)) {
+                it.adjustments = { ...currentAdjustments };
+                it.label = makeAdjustmentLabel(currentAdjustments, i + 1);
+                document.getElementById('adjustScopeLabel').textContent = it.label ? `(${it.label})` : '(選區)';
+                _historyEditIdx = i;
+                _historyDirty = false;
+                updateSelectionHistoryUI();
+                return;
+            }
+        }
+    }
+    _historyDirty = false;
+    const label = makeAdjustmentLabel(currentAdjustments, selectionHistory.length + 1);
+    selectionHistory.unshift({ mask: Array.from(selectionMask), w: canvas.width, h: canvas.height, ds: 1, adjustments: { ...currentAdjustments }, label });
+    if (selectionHistory.length > 8) selectionHistory.pop();
+    document.getElementById('adjustScopeLabel').textContent = label ? `(${label})` : '(選區)';
+    updateSelectionHistoryUI();
+}
+
+function restoreSelectionFromHistory(idx) {
+    const item = selectionHistory[idx];
+    if (!item || !item.mask) return;
+    ensureMask();
+    if (item.mask.length !== selectionMask.length) return;
+    for (let i = 0; i < selectionMask.length; i++) {
+        selectionMask[i] = item.mask[i] || 0;
+    }
+    document.getElementById('adjustScopeLabel').textContent = item.label ? `(${item.label})` : '(選區)';
+    drawOverlay();
+    updateSelectionBadge();
+    _historyDirty = false;
+    _historyEditIdx = idx;
+    updateSelectionHistoryUI();
+}
+
+// --- Zoom State ---
+let zoomLevel = 1;
+let panX = 0, panY = 0;
+let isPanning = false;
+let panStart = { x: 0, y: 0 };
+
+function rgbToHsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, v = max;
+    const d = max - min;
+    s = max === 0 ? 0 : d / max;
+    if (max === min) { h = 0; }
+    else {
+        switch (max) {
+            case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+            case g: h = ((b - r) / d + 2) / 6; break;
+            case b: h = ((r - g) / d + 4) / 6; break;
+        }
+    }
+    return [Math.round(h * 360), Math.round(s * 100), Math.round(v * 100)];
+}
+
+function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+}
+
+function hexToRgb(hex) {
+    hex = hex.replace('#', '');
+    if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+    return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+}
+
+function hsvToRgb(h, s, v) {
+    h /= 360; s /= 100; v /= 100;
+    let r, g, b;
+    const i = Math.floor(h * 6);
+    const f = h * 6 - i;
+    const p = v * (1 - s);
+    const q = v * (1 - f * s);
+    const t = v * (1 - (1 - f) * s);
+    switch (i % 6) {
+        case 0: r = v; g = t; b = p; break;
+        case 1: r = q; g = v; b = p; break;
+        case 2: r = p; g = v; b = t; break;
+        case 3: r = p; g = q; b = v; break;
+        case 4: r = t; g = p; b = v; break;
+        case 5: r = v; g = p; b = q; break;
+    }
+    return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+}
+
+// --- Image Loading ---
+document.getElementById('fileInput').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file) loadImageFile(file);
+});
+
+function loadImageFile(file) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+            originalImage = img;
+            originalImageSrc = ev.target.result;
+            trueOriginalImage = img;
+            trueOriginalSrc = ev.target.result;
+            currentProjectId = null;
+            currentProjectName = '';
+            persistCurrentProject();
+            document.getElementById('currentProjectLabel').textContent = '';
+            resetGreenHighlight();
+            resetAdjustments();
+            clearSelection();
+            selectionHistory = [];
+            _historyDirty = true;
+            _historyEditIdx = null;
+            updateSelectionHistoryUI();
+            undoStack = [];
+            redoStack = [];
+            baseImageData = null;
+            drawImage();
+            zoomToFit();
+            updateHistoryButtons();
+            saveState();
+            saveFullState();
+        };
+        img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function loadDemo() {
+    const c = document.createElement('canvas');
+    c.width = 800; c.height = 500;
+    const cx = c.getContext('2d');
+    const grad = cx.createLinearGradient(0, 0, 800, 500);
+    grad.addColorStop(0, '#e94560');
+    grad.addColorStop(0.3, '#0f3460');
+    grad.addColorStop(0.6, '#533483');
+    grad.addColorStop(1, '#16213e');
+    cx.fillStyle = grad;
+    cx.fillRect(0, 0, 800, 500);
+    const colors = ['#e94560','#f5a623','#22c55e','#3b82f6','#a855f7','#ec4899','#06b6d4','#f97316'];
+    for (let i = 0; i < 20; i++) {
+        cx.beginPath();
+        cx.arc(Math.random() * 800, Math.random() * 500, 20 + Math.random() * 60, 0, Math.PI * 2);
+        cx.fillStyle = colors[i % colors.length] + '88';
+        cx.fill();
+    }
+    cx.font = 'bold 48px Segoe UI';
+    cx.fillStyle = '#fff';
+    cx.textAlign = 'center';
+    cx.fillText('色彩轉換編輯器', 400, 260);
+    cx.font = '18px Segoe UI';
+    cx.fillStyle = '#ccc';
+    cx.fillText('Color Conversion Editor', 400, 300);
+    const dataUrl = c.toDataURL();
+    const img = new Image();
+    img.onload = () => {
+        originalImage = img;
+        originalImageSrc = dataUrl;
+        trueOriginalImage = img;
+        trueOriginalSrc = dataUrl;
+        resetGreenHighlight();
+        resetAdjustments();
+        clearSelection();
+        selectionHistory = [];
+        _historyDirty = true;
+        _historyEditIdx = null;
+        updateSelectionHistoryUI();
+        undoStack = [];
+        redoStack = [];
+        updateHistoryButtons();
+        baseImageData = null;
+        drawImage();
+        saveState();
+        saveFullState();
+    };
+    img.src = dataUrl;
+}
+
+function drawImage() {
+    if (!originalImage) return;
+    canvas.width = originalImage.width;
+    canvas.height = originalImage.height;
+    overlayCanvas.width = originalImage.width;
+    overlayCanvas.height = originalImage.height;
+    if (!baseImageData) {
+        const tmpCanvas = document.createElement('canvas');
+        tmpCanvas.width = originalImage.width;
+        tmpCanvas.height = originalImage.height;
+        tmpCanvas.getContext('2d').drawImage(originalImage, 0, 0);
+        baseImageData = tmpCanvas.getContext('2d').getImageData(0, 0, originalImage.width, originalImage.height);
+    }
+    ctx.putImageData(baseImageData, 0, 0);
+    applyAdjustments();
+    drawHistogram();
+    drawOverlay();
+}
+
+// --- Drag & Drop ---
+const canvasArea = document.getElementById('canvasArea');
+canvasArea.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+canvasArea.addEventListener('drop', e => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadImageFile(file);
+});
+
+// --- History (Undo/Redo) ---
+let undoStack = [];
+let redoStack = [];
+const MAX_HISTORY = 40;
+
+// --- IndexedDB Persistence ---
+const DB_NAME = 'ColorEditorDB';
+const DB_STORE = 'state';
+let db = null;
+
+function openDB() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = e => {
+            e.target.result.createObjectStore(DB_STORE);
+        };
+        req.onsuccess = e => { db = e.target.result; resolve(db); };
+        req.onerror = e => reject(e);
+    });
+}
+
+function dbSave(key, value) {
+    if (!db) return;
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(value, key);
+}
+
+function dbLoad(key) {
+    if (!db) return Promise.resolve(undefined);
+    return new Promise((resolve) => {
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const req = tx.objectStore(DB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(undefined);
+    });
+}
+
+function persistCurrentProject() {
+    if (!db) return;
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put(currentProjectId, 'currentProjectId');
+    tx.objectStore(DB_STORE).put(currentProjectName, 'currentProjectName');
+}
+
+function saveFullState() {
+    if (!originalImage) return;
+    try {
+        if (originalImageSrc) dbSave('originalImage', originalImageSrc);
+        if (trueOriginalSrc) dbSave('trueOriginal', trueOriginalSrc);
+        dbSave('image', canvas.toDataURL('image/png'));
+        dbSave('adjustments', currentAdjustments);
+        dbSave('filter', currentFilter);
+        dbSave('mask', selectionMask ? Array.from(selectionMask) : null);
+        dbSave('selectionHistory', selectionHistory);
+    } catch(e) {}
+}
+
+let saveTimer = null;
+function saveFullStateDebounced() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveFullState, 200);
+}
+
+async function restoreFullState() {
+    const imgData = await dbLoad('image');
+    if (!imgData) return false;
+    const savedAdj = await dbLoad('adjustments');
+    const savedFilter = await dbLoad('filter');
+    const savedOrigData = await dbLoad('originalImage');
+    const savedTrueOrig = await dbLoad('trueOriginal');
+    const savedHistory = await dbLoad('selectionHistory');
+    const origDataUrl = savedOrigData || imgData;
+    const trueOrigDataUrl = savedTrueOrig || origDataUrl;
+    return new Promise(resolve => {
+        const editedImg = new Image();
+        editedImg.onload = () => {
+            const origImg = new Image();
+            origImg.onload = () => {
+                originalImage = origImg;
+                originalImageSrc = origDataUrl;
+                const trueImg = new Image();
+                trueImg.onload = () => {
+                    trueOriginalImage = trueImg;
+                    trueOriginalSrc = trueOrigDataUrl;
+                };
+                trueImg.src = trueOrigDataUrl;
+                currentAdjustments = savedAdj || { chR: 0, chG: 0, chB: 0, brightness: 0, contrast: 0, saturation: 0, temperature: 0 };
+                currentFilter = savedFilter || 'none';
+                selectionHistory = Array.isArray(savedHistory) ? savedHistory : [];
+                _historyDirty = true;
+                _historyEditIdx = null;
+                restoreSliders();
+                document.querySelectorAll('.tag').forEach(t => {
+                    t.classList.toggle('active', t.dataset.filter === currentFilter);
+                });
+                selectionMask = null;
+                canvas.width = editedImg.width;
+                canvas.height = editedImg.height;
+                overlayCanvas.width = editedImg.width;
+                overlayCanvas.height = editedImg.height;
+                const tmpC = document.createElement('canvas');
+                tmpC.width = origImg.width;
+                tmpC.height = origImg.height;
+                tmpC.getContext('2d').drawImage(origImg, 0, 0);
+                baseImageData = tmpC.getContext('2d').getImageData(0, 0, origImg.width, origImg.height);
+                ctx.drawImage(editedImg, 0, 0);
+                drawHistogram();
+                undoStack = [];
+                redoStack = [];
+                updateHistoryButtons();
+                updateSelectionHistoryUI();
+                resolve(true);
+            };
+            origImg.onerror = () => resolve(false);
+            origImg.src = origDataUrl;
+        };
+        editedImg.onerror = () => resolve(false);
+        editedImg.src = imgData;
+    });
+}
+
+function saveState() {
+    if (!originalImage) return;
+    const state = {
+        imageData: ctx.getImageData(0, 0, canvas.width, canvas.height),
+        adjustments: { ...currentAdjustments },
+        filter: currentFilter,
+        mask: selectionMask ? new Uint8Array(selectionMask) : null,
+        base: baseImageData ? ctx.createImageData(baseImageData.width, baseImageData.height) : null
+    };
+    if (state.base) state.base.data.set(baseImageData.data);
+    undoStack.push(state);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack = [];
+    updateHistoryButtons();
+    saveFullStateDebounced();
+}
+
+function undo() {
+    if (undoStack.length === 0) return;
+    const currentState = {
+        imageData: ctx.getImageData(0, 0, canvas.width, canvas.height),
+        adjustments: { ...currentAdjustments },
+        filter: currentFilter,
+        mask: selectionMask ? new Uint8Array(selectionMask) : null,
+        base: baseImageData ? ctx.createImageData(baseImageData.width, baseImageData.height) : null
+    };
+    if (currentState.base) currentState.base.data.set(baseImageData.data);
+    redoStack.push(currentState);
+    const state = undoStack.pop();
+    ctx.putImageData(state.imageData, 0, 0);
+    if (state.base) {
+        baseImageData = ctx.createImageData(state.base.width, state.base.height);
+        baseImageData.data.set(state.base.data);
+    }
+    currentAdjustments = { ...state.adjustments };
+    currentFilter = state.filter;
+    selectionMask = state.mask ? new Uint8Array(state.mask) : null;
+    restoreSliders();
+    drawOverlay();
+    updateSelectionBadge();
+    drawHistogram();
+    updateHistoryButtons();
+    saveFullStateDebounced();
+}
+
+function redo() {
+    if (redoStack.length === 0) return;
+    const currentState = {
+        imageData: ctx.getImageData(0, 0, canvas.width, canvas.height),
+        adjustments: { ...currentAdjustments },
+        filter: currentFilter,
+        mask: selectionMask ? new Uint8Array(selectionMask) : null,
+        base: baseImageData ? ctx.createImageData(baseImageData.width, baseImageData.height) : null
+    };
+    if (currentState.base) currentState.base.data.set(baseImageData.data);
+    undoStack.push(currentState);
+    const state = redoStack.pop();
+    ctx.putImageData(state.imageData, 0, 0);
+    if (state.base) {
+        baseImageData = ctx.createImageData(state.base.width, state.base.height);
+        baseImageData.data.set(state.base.data);
+    }
+    currentAdjustments = { ...state.adjustments };
+    currentFilter = state.filter;
+    selectionMask = state.mask ? new Uint8Array(state.mask) : null;
+    restoreSliders();
+    drawOverlay();
+    updateSelectionBadge();
+    drawHistogram();
+    updateHistoryButtons();
+    saveFullStateDebounced();
+}
+
+function restoreSliders() {
+    const map = { chR: 'chRVal', chG: 'chGVal', chB: 'chBVal', brightness: 'brightVal', contrast: 'contrastVal', saturation: 'satVal', temperature: 'tempVal' };
+    for (const [k, vId] of Object.entries(map)) {
+        document.getElementById(k).value = currentAdjustments[k];
+        document.getElementById(vId).value = currentAdjustments[k];
+    }
+}
+
+function updateHistoryButtons() {
+    document.getElementById('btnUndo').style.opacity = undoStack.length ? 1 : 0.4;
+    document.getElementById('btnRedo').style.opacity = redoStack.length ? 1 : 0.4;
+    document.getElementById('historyInfo').textContent = `(${undoStack.length}/${redoStack.length})`;
+}
+
+document.addEventListener('keydown', e => {
+    if (e.ctrlKey && !e.metaKey && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' || e.code === 'KeyZ' || k === 'y' || e.code === 'KeyY') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (k === 'z' && !e.shiftKey) undo();
+            else redo();
+            return;
+        }
+    }
+}, true);
+
+document.addEventListener('keydown', e => {
+    const t = e.target;
+    if (!e.ctrlKey && !e.metaKey && t && typeof t.matches === 'function' && t.matches('input[type=text],input[type=search],input[type=url],input[type=email],input[type=password],textarea,select,[contenteditable="true"]')) return;
+    if (e.key === 'Escape') { e.preventDefault(); if (document.getElementById('galleryOverlay').style.display === 'flex') closeGallery(); else clearSelection(); }
+    if (e.key === 'r' && !e.ctrlKey && !e.metaKey) { setTool('rect'); }
+    if (e.key === 'b' && !e.ctrlKey && !e.metaKey) { setTool('brush'); }
+    if (e.key === 'm' && !e.ctrlKey && !e.metaKey) { setTool('magic'); }
+    if (e.key === 'i' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); invertSelection(); }
+    if (e.ctrlKey && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); revertToOriginal(); }
+    if (e.key === '[' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); adjustTolerance(-1); }
+    if (e.key === ']' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); adjustTolerance(1); }
+    if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        if (greenManualPaint) adjustGreenManualSize(e.key === 'ArrowLeft' ? -1 : 1);
+        else if (activeTool === 'brush') adjustBrushSize(e.key === 'ArrowLeft' ? -1 : 1);
+        else if (activeTool === 'magic') adjustTolerance(e.key === 'ArrowLeft' ? -1 : 1);
+    }
+    if (e.key === 'g' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); greenToRed(); }
+    if (e.key === 'G' && !e.ctrlKey && !e.metaKey && e.shiftKey) { e.preventDefault(); enhancedGreenToRed(); }
+    if (e.key === 'd' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); toggleGreenHighlight(); }
+    if (e.key === 's' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); toggleGreenSampling(); }
+    if (e.key === 'x' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); toggleGreenExcluding(); }
+    if (e.key === 'a' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); toggleGreenManualPaint(); }
+    if (e.key === 'q' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); clearGreenManual(); }
+    if (e.key === 'c' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); toggleCompare(); }
+    if (e.key === 'h' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (document.getElementById('galleryOverlay').style.display === 'flex') closeGallery(); else openGallery(); }
+    if (e.key === 'o' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); document.getElementById('fileInput').click(); }
+    if (e.ctrlKey && !e.metaKey && !e.shiftKey && e.key === 's') { e.preventDefault(); manualSave(); }
+    if (e.ctrlKey && !e.metaKey && e.altKey && !e.shiftKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); const n = prompt('專案名稱:',''); if (n !== null) saveProject(n || '未命名'); }
+});
+
+function adjustTolerance(delta) {
+    magicTolerance = Math.max(1, Math.min(100, magicTolerance + delta));
+    document.getElementById('magicTolerance').value = magicTolerance;
+    document.getElementById('magicTolVal').value = magicTolerance;
+}
+
+function adjustBrushSize(delta) {
+    brushRadius = Math.max(2, Math.min(100, brushRadius + delta));
+    document.getElementById('brushSize').value = brushRadius;
+    document.getElementById('brushSizeVal').value = brushRadius;
+}
+
+function adjustGreenManualSize(delta) {
+    setGreenManualSize(greenManualSize + delta);
+}
+
+window.addEventListener('beforeunload', () => {
+    if (originalImage) saveFullState();
+});
+
+function manualSave() {
+    if (!originalImage) { alert('請先載入圖片'); return; }
+    saveFullState();
+    if (currentProjectId) updateProjectData(currentProjectId, currentProjectName);
+    const btns = document.querySelectorAll('.top-actions button');
+    const btn = Array.from(btns).find(b => b.textContent.includes('儲存') && !b.textContent.includes('另存'));
+    if (btn) { btn.innerHTML = '<span class="shortcut">Ctrl+S</span>✅ 已儲存'; setTimeout(() => { btn.innerHTML = '<span class="shortcut">Ctrl+S</span>💾 儲存'; }, 1500); }
+}
+
+function updateProjectData(id, name) {
+    if (!db) return;
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    const store = tx.objectStore(DB_STORE);
+    store.put(canvas.toDataURL('image/png'), `proj_${id}_image`);
+    store.put(originalImageSrc || '', `proj_${id}_original`);
+    store.put(trueOriginalSrc || originalImageSrc || '', `proj_${id}_trueOriginal`);
+    store.put(JSON.stringify(currentAdjustments), `proj_${id}_adj`);
+    store.put(currentFilter, `proj_${id}_filter`);
+    store.put(selectionMask ? Array.from(selectionMask) : null, `proj_${id}_mask`);
+    store.put(selectionHistory, `proj_${id}_history`);
+    const thC = document.createElement('canvas');
+    thC.width = 160; thC.height = Math.round(160 * canvas.height / canvas.width);
+    thC.getContext('2d').drawImage(canvas, 0, 0, thC.width, thC.height);
+    const thumbnail = thC.toDataURL('image/jpeg', 0.5);
+    const req = store.get('projects');
+    req.onsuccess = () => {
+        const list = req.result || [];
+        const idx = list.findIndex(p => String(p.id) === String(id));
+        if (idx >= 0) {
+            list[idx].thumbnail = thumbnail;
+            list[idx].name = name || list[idx].name;
+            list[idx].timestamp = Date.now();
+            store.put(list, 'projects');
+        }
+    };
+    tx.oncomplete = () => updateGalleryButton();
+}
+
+function clearSaved() {
+    if (!db) return;
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).clear();
+    alert('已清除儲存資料');
+}
+
+// --- Multi-project Gallery ---
+function saveProject(name) {
+    if (!originalImage || !db) return;
+    const id = Date.now();
+    const project = { id, name: name || '未命名', timestamp: id, thumbnail: '' };
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    const store = tx.objectStore(DB_STORE);
+    store.put(canvas.toDataURL('image/png'), `proj_${id}_image`);
+    store.put(originalImageSrc || '', `proj_${id}_original`);
+    store.put(trueOriginalSrc || originalImageSrc || '', `proj_${id}_trueOriginal`);
+    store.put(JSON.stringify(currentAdjustments), `proj_${id}_adj`);
+    store.put(currentFilter, `proj_${id}_filter`);
+    store.put(selectionMask ? Array.from(selectionMask) : null, `proj_${id}_mask`);
+    store.put(selectionHistory, `proj_${id}_history`);
+    // Generate thumbnail
+    const thC = document.createElement('canvas');
+    thC.width = 160; thC.height = Math.round(160 * canvas.height / canvas.width);
+    thC.getContext('2d').drawImage(canvas, 0, 0, thC.width, thC.height);
+    project.thumbnail = thC.toDataURL('image/jpeg', 0.5);
+    // Update project list
+    const req = store.get('projects');
+    req.onsuccess = () => {
+        const list = req.result || [];
+        list.unshift(project);
+        store.put(list, 'projects');
+    };
+    tx.oncomplete = () => {
+        updateGalleryButton();
+        currentProjectId = id;
+        currentProjectName = name || '未命名';
+        persistCurrentProject();
+        document.getElementById('currentProjectLabel').textContent = currentProjectName;
+        alert('已儲存專案');
+    };
+}
+
+function listProjects() {
+    return new Promise(resolve => {
+        if (!db) return resolve([]);
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const req = tx.objectStore(DB_STORE).get('projects');
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+    });
+}
+
+function recoverOrphanProjects() {
+    return new Promise(resolve => {
+        if (!db) return resolve();
+        const store = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE);
+        const listReq = store.get('projects');
+        listReq.onsuccess = () => {
+            const list = listReq.result || [];
+            const existingIds = new Set(list.map(p => String(p.id)));
+            store.getAllKeys().onsuccess = ke => {
+                const ids = [];
+                ke.target.result.forEach(k => {
+                    const m = typeof k === 'string' && k.match(/^proj_(\d+)_image$/);
+                    if (m && !existingIds.has(m[1])) ids.push(Number(m[1]));
+                });
+                if (ids.length === 0) return resolve();
+                const recovered = [];
+                let pending = ids.length;
+                function done() {
+                    if (--pending > 0) return;
+                    recovered.sort((a, b) => b.id - a.id);
+                    const merged = recovered.concat(list);
+                    const wtx = db.transaction(DB_STORE, 'readwrite');
+                    wtx.objectStore(DB_STORE).put(merged, 'projects');
+                    wtx.oncomplete = () => resolve(merged.length);
+                }
+                ids.forEach(id => {
+                    store.get(`proj_${id}_image`).onsuccess = e => {
+                        const imgData = e.target.result;
+                        if (!imgData) return done();
+                        const img = new Image();
+                        img.onload = () => {
+                            const thC = document.createElement('canvas');
+                            thC.width = 160;
+                            thC.height = Math.round(160 * img.height / img.width);
+                            thC.getContext('2d').drawImage(img, 0, 0, thC.width, thC.height);
+                            recovered.push({ id, name: '未命名', timestamp: id, thumbnail: thC.toDataURL('image/jpeg', 0.5) });
+                            done();
+                        };
+                        img.onerror = () => done();
+                        img.src = imgData;
+                    };
+                });
+            };
+        };
+    });
+}
+
+function loadProject(id) {
+    if (!db) return;
+    currentProjectId = id;
+    persistCurrentProject();
+    listProjects().then(list => {
+        const proj = list.find(p => String(p.id) === String(id));
+        currentProjectName = proj ? proj.name : '未命名';
+        persistCurrentProject();
+        document.getElementById('currentProjectLabel').textContent = currentProjectName;
+    });
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const store = tx.objectStore(DB_STORE);
+    let imgData, origData, adjData, filtData, histData, trueOrigData;
+    let pending = 6;
+    function tryLoad() {
+        if (--pending > 0) return;
+        if (!imgData) return;
+        const img = new Image();
+        img.onload = () => {
+            const origSrc = origData || imgData;
+            const origImg = new Image();
+            origImg.onload = () => {
+                originalImage = origImg;
+                originalImageSrc = origSrc;
+                const trueImg = new Image();
+                trueImg.onload = () => {
+                    trueOriginalImage = trueImg;
+                    trueOriginalSrc = trueOrigData || origSrc;
+                };
+                trueImg.src = trueOrigData || origSrc;
+                currentAdjustments = adjData ? JSON.parse(adjData) : { chR: 0, chG: 0, chB: 0, brightness: 0, contrast: 0, saturation: 0, temperature: 0 };
+                currentFilter = filtData || 'none';
+                selectionHistory = Array.isArray(histData) ? histData : [];
+                _historyDirty = true;
+                _historyEditIdx = null;
+                restoreSliders();
+                document.querySelectorAll('.tag').forEach(t => t.classList.toggle('active', t.dataset.filter === currentFilter));
+                selectionMask = null;
+                canvas.width = img.width; canvas.height = img.height;
+                overlayCanvas.width = img.width; overlayCanvas.height = img.height;
+                const tmpC = document.createElement('canvas');
+                tmpC.width = origImg.width; tmpC.height = origImg.height;
+                tmpC.getContext('2d').drawImage(origImg, 0, 0);
+                baseImageData = tmpC.getContext('2d').getImageData(0, 0, origImg.width, origImg.height);
+                ctx.drawImage(img, 0, 0);
+                drawHistogram();
+                undoStack = []; redoStack = [];
+                updateHistoryButtons();
+                updateSelectionHistoryUI();
+                closeGallery();
+                zoomToFit();
+            };
+            origImg.src = origSrc;
+        };
+        img.src = imgData;
+    }
+    store.get(`proj_${id}_image`).onsuccess = e => { imgData = e.target.result; tryLoad(); };
+    store.get(`proj_${id}_original`).onsuccess = e => { origData = e.target.result; tryLoad(); };
+    store.get(`proj_${id}_adj`).onsuccess = e => { adjData = e.target.result; tryLoad(); };
+    store.get(`proj_${id}_filter`).onsuccess = e => { filtData = e.target.result; tryLoad(); };
+    store.get(`proj_${id}_history`).onsuccess = e => { histData = e.target.result; tryLoad(); };
+    store.get(`proj_${id}_trueOriginal`).onsuccess = e => { trueOrigData = e.target.result; tryLoad(); };
+}
+
+function deleteProject(id) {
+    if (!db) return;
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    const store = tx.objectStore(DB_STORE);
+    store.delete(`proj_${id}_image`);
+    store.delete(`proj_${id}_original`);
+    store.delete(`proj_${id}_adj`);
+    store.delete(`proj_${id}_filter`);
+    store.delete(`proj_${id}_mask`);
+    store.delete(`proj_${id}_history`);
+    store.delete(`proj_${id}_trueOriginal`);
+    const req = store.get('projects');
+    req.onsuccess = () => {
+        const list = (req.result || []).filter(p => p.id != id);
+        store.put(list, 'projects');
+    };
+    tx.oncomplete = () => {
+        if (String(currentProjectId) === String(id)) {
+            currentProjectId = null;
+            currentProjectName = '';
+            persistCurrentProject();
+            document.getElementById('currentProjectLabel').textContent = '';
+        }
+        renderGallery();
+    };
+}
+
+function updateGalleryButton() {
+    const btn = document.getElementById('btnGallery');
+    if (!btn) return;
+    listProjects().then(list => { btn.innerHTML = `<span class="shortcut">H</span>🖼 歷史照片 (${list.length})`; });
+}
+
+function restoreFromLastSave() {
+    if (!db || !confirm('回復到上一次儲存的狀態？')) return;
+    currentProjectId = null;
+    currentProjectName = '';
+    persistCurrentProject();
+    document.getElementById('currentProjectLabel').textContent = '';
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const store = tx.objectStore(DB_STORE);
+    let imgData, adjData, filtData, origData, trueOrigData;
+    let pending = 5;
+    function tryLoad() {
+        if (--pending > 0) return;
+        if (!imgData) { alert('無儲存資料'); return; }
+        const img = new Image();
+        img.onload = () => {
+            const origSrc = origData || imgData;
+            const origImg = new Image();
+            origImg.onload = () => {
+                originalImage = origImg;
+                originalImageSrc = origSrc;
+                const trueImg = new Image();
+                trueImg.onload = () => {
+                    trueOriginalImage = trueImg;
+                    trueOriginalSrc = trueOrigData || origSrc;
+                };
+                trueImg.src = trueOrigData || origSrc;
+                currentAdjustments = JSON.parse(adjData || '{}') || { chR: 0, chG: 0, chB: 0, brightness: 0, contrast: 0, saturation: 0, temperature: 0 };
+                currentFilter = filtData || 'none';
+                restoreSliders();
+                document.querySelectorAll('.tag').forEach(t => t.classList.toggle('active', t.dataset.filter === currentFilter));
+                selectionMask = null;
+                canvas.width = img.width; canvas.height = img.height;
+                overlayCanvas.width = img.width; overlayCanvas.height = img.height;
+                const tmpC = document.createElement('canvas');
+                tmpC.width = origImg.width; tmpC.height = origImg.height;
+                tmpC.getContext('2d').drawImage(origImg, 0, 0);
+                baseImageData = tmpC.getContext('2d').getImageData(0, 0, origImg.width, origImg.height);
+                ctx.drawImage(img, 0, 0);
+                drawHistogram();
+                undoStack = []; redoStack = [];
+                updateHistoryButtons();
+                zoomToFit();
+                closeGallery();
+            };
+            origImg.src = origSrc;
+        };
+        img.src = imgData;
+    }
+    store.get('image').onsuccess = e => { imgData = e.target.result; tryLoad(); };
+    store.get('adjustments').onsuccess = e => { adjData = e.target.result; tryLoad(); };
+    store.get('filter').onsuccess = e => { filtData = e.target.result; tryLoad(); };
+    store.get('originalImage').onsuccess = e => { origData = e.target.result; tryLoad(); };
+    store.get('trueOriginal').onsuccess = e => { trueOrigData = e.target.result; tryLoad(); };
+}
+
+function openGallery() {
+    document.getElementById('galleryOverlay').style.display = 'flex';
+    renderGallery();
+}
+
+function closeGallery() {
+    document.getElementById('galleryOverlay').style.display = 'none';
+}
+
+function renderGallery() {
+    const grid = document.getElementById('galleryGrid');
+    listProjects().then(list => {
+        if (list.length === 0) {
+            grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:#666">尚無儲存的專案</div>';
+            return;
+        }
+        grid.innerHTML = list.map(p => `
+            <div class="gallery-item" data-id="${p.id}">
+                <img src="${p.thumbnail||''}" alt="${p.name}" loading="lazy">
+                <div class="g-name">${p.name}</div>
+                <button class="g-del" data-id="${p.id}">✕</button>
+            </div>
+        `).join('');
+    });
+}
+
+// Event delegation for gallery
+document.addEventListener('click', e => {
+    const item = e.target.closest('.gallery-item');
+    if (!item) return;
+    if (!item.closest('#galleryGrid')) return;
+    if (e.target.closest('.g-del')) {
+        deleteProject(item.dataset.id);
+        return;
+    }
+    loadProject(item.dataset.id);
+});
+
+// --- Selection Tools ---
+function setTool(tool) {
+    activeTool = tool;
+    if (greenExcluding) toggleGreenExcluding();
+    if (greenSampling) toggleGreenSampling();
+    if (greenManualPaint) toggleGreenManualPaint();
+    document.querySelectorAll('.tool-row button').forEach(b => b.classList.remove('active-tool'));
+    document.getElementById('tool' + tool.charAt(0).toUpperCase() + tool.slice(1)).classList.add('active-tool');
+    document.getElementById('brushSizeRow').style.display = tool === 'brush' ? 'flex' : 'none';
+    document.getElementById('magicTolRow').style.display = tool === 'magic' ? 'flex' : 'none';
+    const hints = {
+        rect: '在圖片上拖曳畫出矩形選取範圍',
+        brush: '在圖片上塗抹選取區域',
+        magic: '點擊圖片，自動選取相近顏色區域'
+    };
+    document.getElementById('toolHint').textContent = hints[tool];
+}
+
+document.getElementById('brushSize').addEventListener('input', e => {
+    brushRadius = parseInt(e.target.value);
+    document.getElementById('brushSizeVal').value = e.target.value;
+});
+
+document.getElementById('brushSizeVal').addEventListener('change', e => {
+    let v = parseInt(e.target.value);
+    if (isNaN(v)) { e.target.value = brushRadius; return; }
+    v = Math.max(2, Math.min(100, v));
+    brushRadius = v;
+    e.target.value = v;
+    document.getElementById('brushSize').value = v;
+});
+
+document.getElementById('magicTolerance').addEventListener('input', e => {
+    magicTolerance = parseInt(e.target.value);
+    document.getElementById('magicTolVal').value = e.target.value;
+});
+
+document.getElementById('magicTolVal').addEventListener('change', e => {
+    let v = parseInt(e.target.value);
+    if (isNaN(v)) { e.target.value = magicTolerance; return; }
+    v = Math.max(1, Math.min(100, v));
+    magicTolerance = v;
+    e.target.value = v;
+    document.getElementById('magicTolerance').value = v;
+});
+
+function ensureMask() {
+    if (!selectionMask || selectionMask.length !== canvas.width * canvas.height) {
+        selectionMask = new Uint8Array(canvas.width * canvas.height);
+    }
+}
+
+function getCanvasCoords(e) {
+    const boxRect = canvasBox.getBoundingClientRect();
+    const x = (e.clientX - boxRect.left) / zoomLevel;
+    const y = (e.clientY - boxRect.top) / zoomLevel;
+    return {
+        x: Math.floor(x),
+        y: Math.floor(y)
+    };
+}
+
+function hasSelection() {
+    if (!selectionMask) return false;
+    for (let i = 0; i < selectionMask.length; i++) {
+        if (selectionMask[i]) return true;
+    }
+    return false;
+}
+
+function setPixelSelected(x, y, val) {
+    if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) return;
+    selectionMask[y * canvas.width + x] = val;
+}
+
+function brushStroke(cx, cy, r, val) {
+    const r2 = r * r;
+    for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+            if (dx * dx + dy * dy <= r2) {
+                setPixelSelected(cx + dx, cy + dy, val);
+            }
+        }
+    }
+}
+
+function magicSelect(startX, startY, subtract = false) {
+    ensureMask();
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    const w = canvas.width, h = canvas.height;
+    const idx = (startY * w + startX) * 4;
+    const tr = data[idx], tg = data[idx + 1], tb = data[idx + 2];
+    const tol = magicTolerance * magicTolerance * 3;
+    const visited = new Uint8Array(w * h);
+    const stack = [startX, startY];
+    const val = subtract ? 0 : 1;
+
+    while (stack.length > 0) {
+        const py = stack.pop();
+        const px = stack.pop();
+        const pi = py * w + px;
+        if (px < 0 || px >= w || py < 0 || py >= h || visited[pi]) continue;
+        const di = pi * 4;
+        const dr = data[di] - tr, dg = data[di + 1] - tg, db = data[di + 2] - tb;
+        if (dr * dr + dg * dg + db * db > tol) continue;
+        visited[pi] = 1;
+        selectionMask[pi] = val;
+        stack.push(px - 1, py, px + 1, py, px, py - 1, px, py + 1);
+    }
+}
+
+// Canvas mouse events for selection
+const mainCanvas = document.getElementById('canvas');
+mainCanvas.addEventListener('mousedown', e => {
+    if (greenManualPaint) {
+        e.preventDefault();
+        const { x, y } = getCanvasCoords(e);
+        if (hasSelection() && (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height || !selectionMask[y * canvas.width + x])) {
+            showToast('此點在選取範圍外，僅能在框選區域內標記');
+        }
+        pushGreenManualUndo();
+        greenManualPainting = true;
+        paintGreenManual(x, y, greenManualErase || e.button === 2 || e.shiftKey);
+        drawOverlay();
+        return;
+    }
+    if (greenExcluding) {
+        e.preventDefault();
+        const { x, y } = getCanvasCoords(e);
+        addExcludeGreenAt(x, y);
+        return;
+    }
+    if (greenSampling) {
+        e.preventDefault();
+        const { x, y } = getCanvasCoords(e);
+        sampleGreenAt(x, y);
+        return;
+    }
+    if (!originalImage || isPanning || e.button === 2 || e.altKey || spaceHeld) return;
+    ensureMask();
+    const { x, y } = getCanvasCoords(e);
+
+    if (activeTool === 'rect') {
+        isSelecting = true;
+        selStart = { x, y };
+        selEnd = { x, y };
+        rectSubtract = e.shiftKey;
+    } else if (activeTool === 'brush') {
+        isSelecting = true;
+        saveState();
+        brushStroke(x, y, brushRadius, e.shiftKey ? 0 : 1);
+        drawOverlay();
+    } else if (activeTool === 'magic') {
+        saveState();
+        magicSelect(x, y, e.shiftKey);
+        drawOverlay();
+        updateSelectionBadge();
+        _historyDirty = true;
+        _historyEditIdx = null;
+    }
+});
+
+mainCanvas.addEventListener('mousemove', e => {
+    if (!originalImage) return;
+    const { x, y } = getCanvasCoords(e);
+
+    if (greenManualPaint && greenManualPainting) {
+        paintGreenManual(x, y, greenManualErase || e.shiftKey || e.buttons === 2);
+        drawOverlay();
+    }
+
+    if (activeTool === 'rect' && isSelecting) {
+        selEnd = { x, y };
+        drawOverlay();
+    } else if (activeTool === 'brush' && isSelecting) {
+        brushStroke(x, y, brushRadius, e.shiftKey ? 0 : 1);
+        drawOverlay();
+    }
+
+    // Color info
+    if (x >= 0 && x < canvas.width && y >= 0 && y < canvas.height) {
+        const px = ctx.getImageData(x, y, 1, 1).data;
+        document.getElementById('infoPixel').textContent = `RGB(${px[0]},${px[1]},${px[2]})`;
+        document.getElementById('infoHex').textContent = rgbToHex(px[0], px[1], px[2]);
+        document.getElementById('infoPos').textContent = `${x}, ${y}`;
+        document.getElementById('colorInfo').classList.add('show');
+    }
+});
+
+mainCanvas.addEventListener('mouseup', e => {
+    if (greenManualPaint) { greenManualPainting = false; }
+    if (activeTool === 'rect' && isSelecting && selStart && selEnd) {
+        ensureMask();
+        saveState();
+        const x1 = Math.max(0, Math.min(selStart.x, selEnd.x));
+        const y1 = Math.max(0, Math.min(selStart.y, selEnd.y));
+        const x2 = Math.min(canvas.width - 1, Math.max(selStart.x, selEnd.x));
+        const y2 = Math.min(canvas.height - 1, Math.max(selStart.y, selEnd.y));
+        const val = rectSubtract ? 0 : 1;
+        for (let py = y1; py <= y2; py++) {
+            for (let px = x1; px <= x2; px++) {
+                selectionMask[py * canvas.width + px] = val;
+            }
+        }
+        drawOverlay();
+        _historyDirty = true;
+        _historyEditIdx = null;
+    }
+    if (activeTool === 'brush') { _historyDirty = true; _historyEditIdx = null; }
+    isSelecting = false;
+    updateSelectionBadge();
+});
+mainCanvas.addEventListener('mouseleave', () => {
+    document.getElementById('colorInfo').classList.remove('show');
+});
+
+function clearSelection() {
+    if (hasSelection()) saveState();
+    _historyDirty = true;
+    _historyEditIdx = null;
+    document.getElementById('adjustScopeLabel').textContent = '(全圖)';
+    selectionMask = null;
+    selStart = null;
+    selEnd = null;
+    octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    stopMarchingAnts();
+    updateSelectionBadge();
+}
+
+function invertSelection() {
+    ensureMask();
+    saveState();
+    for (let i = 0; i < selectionMask.length; i++) {
+        selectionMask[i] = selectionMask[i] ? 0 : 1;
+    }
+    drawOverlay();
+    updateSelectionBadge();
+}
+
+function updateSelectionBadge() {
+    const badge = document.getElementById('selectionBadge');
+    const label = document.getElementById('adjustScopeLabel');
+    if (hasSelection()) {
+        let count = 0;
+        for (let i = 0; i < selectionMask.length; i++) count += selectionMask[i];
+        const pct = (count / selectionMask.length * 100).toFixed(1);
+        badge.textContent = `已選取 ${count.toLocaleString()} 像素 (${pct}%)`;
+        badge.classList.add('show');
+        label.textContent = '(選取區域)';
+    } else {
+        badge.classList.remove('show');
+        label.textContent = '(全圖)';
+    }
+}
+
+// --- Overlay Drawing ---
+function drawOverlay() {
+    octx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+    const hasManual = greenManualMask && hasManualGreen();
+    if ((greenHighlight && originalImage) || hasManual) {
+        const st = greenHighlight ? getGreenSettings() : null;
+        const data = greenHighlight ? ctx.getImageData(0, 0, canvas.width, canvas.height).data : null;
+        const hc = hexToRgb(greenHighlightColor);
+        const hl = hc ? { r: hc[0], g: hc[1], b: hc[2] } : { r: 34, g: 197, b: 94 };
+        const imgData = octx.createImageData(overlayCanvas.width, overlayCanvas.height);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+            if (data) {
+                const gd = getGreenness(data[i], data[i + 1], data[i + 2], st);
+                if (gd > 0) {
+                    d[i] = hl.r; d[i + 1] = hl.g; d[i + 2] = hl.b; d[i + 3] = Math.round(28 + gd * 85);
+                }
+            }
+            if (hasManual && greenManualMask[i / 4]) {
+                d[i] = 255; d[i + 1] = 45; d[i + 2] = 120; d[i + 3] = 150;
+            }
+        }
+        octx.putImageData(imgData, 0, 0);
+    }
+
+    if (!hasSelection()) { stopMarchingAnts(); return; }
+
+    if (activeTool === 'rect' && isSelecting && selStart && selEnd) {
+        const x1 = Math.min(selStart.x, selEnd.x);
+        const y1 = Math.min(selStart.y, selEnd.y);
+        const w = Math.abs(selEnd.x - selStart.x);
+        const h = Math.abs(selEnd.y - selStart.y);
+        octx.strokeStyle = '#4a8eff';
+        octx.lineWidth = 2;
+        octx.strokeRect(x1, y1, w, h);
+        return;
+    }
+
+    // For brush/magic: draw pixel mask as semi-transparent + solid outline
+    const imageData = octx.createImageData(overlayCanvas.width, overlayCanvas.height);
+    const d = imageData.data;
+    const w = canvas.width, h = canvas.height;
+
+    // Edges for outline (2px thick)
+    const edge = new Uint8Array(w * h);
+    for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+            const idx = y * w + x;
+            if (selectionMask[idx] && (
+                !selectionMask[idx - 1] || !selectionMask[idx + 1] ||
+                !selectionMask[idx - w] || !selectionMask[idx + w]
+            )) {
+                edge[idx] = 1;
+            }
+        }
+    }
+    for (let i = 0; i < edge.length; i++) {
+        if (edge[i]) {
+            d[i * 4] = 74; d[i * 4 + 1] = 142; d[i * 4 + 2] = 255; d[i * 4 + 3] = 220;
+            // Thicken: mark interior neighbor
+            for (const ni of [i - 1, i + 1, i - w, i + w]) {
+                if (ni >= 0 && ni < edge.length && selectionMask[ni] && !edge[ni]) {
+                    d[ni * 4] = 74; d[ni * 4 + 1] = 142; d[ni * 4 + 2] = 255; d[ni * 4 + 3] = 140;
+                }
+            }
+        }
+    }
+
+    octx.putImageData(imageData, 0, 0);
+}
+
+function stopMarchingAnts() {
+    if (marchingAntsTimer) {
+        cancelAnimationFrame(marchingAntsTimer);
+        marchingAntsTimer = null;
+    }
+}
+
+function updateSelectionHistoryUI() {
+    const container = document.getElementById('selHistory');
+    const list = document.getElementById('selHistoryList');
+    if (!container || !list) return;
+    if (selectionHistory.length === 0) { container.style.display = 'none'; return; }
+    container.style.display = 'block';
+    list.innerHTML = selectionHistory.map((item, idx) => `
+        <button onclick="restoreSelectionFromHistory(${idx})" style="padding:2px 10px;font-size:11px;border-radius:4px;border:1px solid #555;background:#0f0f23;color:#eee;cursor:pointer">${item.label}</button>
+    `).join('');
+}
+
+// --- Color Picker ---
+const picker = document.getElementById('picker');
+picker.addEventListener('input', e => {
+    const [r, g, b] = hexToRgb(e.target.value);
+    updateColorFromRGB(r, g, b);
+});
+
+function updateColorFromRGB(r, g, b) {
+    const hex = rgbToHex(r, g, b);
+
+    document.getElementById('picker').value = hex;
+    document.getElementById('pickerHex').textContent = hex;
+    document.getElementById('previewOld').style.background = hex;
+    document.getElementById('previewNew').style.background = hex;
+
+    document.querySelector('.ch.r').textContent = `R:${r}`;
+    document.querySelector('.ch.g').textContent = `G:${g}`;
+    document.querySelector('.ch.b').textContent = `B:${b}`;
+}
+
+// --- Green Detection & Conversion ---
+let greenHighlight = false;
+let greenDetectedCount = 0;
+let greenSampling = false;
+let greenSample = null;
+let greenSamples = [];
+let greenExcluding = false;
+let greenExcludes = [];
+let greenManualPaint = false;
+let greenManualPainting = false;
+let greenManualMask = null;
+let greenManualSize = 8;
+let greenManualErase = false;
+let greenManualUndoStack = [];
+let greenHighlightColor = '#ff00ff';
+
+function setGreenHighlightColor(v) {
+    greenHighlightColor = v;
+    if (greenHighlight) drawOverlay();
+}
+
+function pushGreenManualUndo() {
+    greenManualUndoStack.push(greenManualMask ? new Uint8Array(greenManualMask) : null);
+    if (greenManualUndoStack.length > 30) greenManualUndoStack.shift();
+}
+
+function undoGreenManual() {
+    if (!greenManualUndoStack.length) return;
+    greenManualMask = greenManualUndoStack.pop();
+    if (greenManualMask) {
+        let has = false;
+        for (let i = 0; i < greenManualMask.length; i++) if (greenManualMask[i]) { has = true; break; }
+        if (!has) greenManualMask = null;
+    }
+    const mi = document.getElementById('manualInfo');
+    if (mi) mi.textContent = greenManualMask ? '已復原上一筆，可繼續塗抹' : '';
+    if (greenHighlight) updateGreenCount();
+    drawOverlay();
+}
+
+function toggleGreenManualErase() {
+    greenManualErase = !greenManualErase;
+    const eb = document.getElementById('btnManualErase');
+    if (eb) {
+        eb.classList.toggle('active-tool', greenManualErase);
+        eb.innerHTML = greenManualErase ? '<span class="shortcut">A</span>🧽 結束擦除' : '<span class="shortcut">A</span>🧽 擦除';
+    }
+}
+
+function getGreenSettings() {
+    return {
+        mode: document.getElementById('greenMode').value,
+        h1: parseInt(document.getElementById('greenHueMin').value),
+        h2: parseInt(document.getElementById('greenHueMax').value),
+        s: parseInt(document.getElementById('greenSatMin').value),
+        v: parseInt(document.getElementById('greenValMin').value),
+        includeOlive: document.getElementById('greenIncludeOlive') ? document.getElementById('greenIncludeOlive').checked : false
+    };
+}
+
+function greenDominance(r, g, b, st) {
+    const sens = st.s, vmin = st.v;
+    const [h, s, v] = rgbToHsv(r, g, b);
+    if (v < vmin) return 0;
+    const diff = g - Math.max(r, b) - 2;
+    const gd = diff > 0 ? Math.min(1, diff / sens) : 0;
+
+    if (b > r) {
+        const h1 = st.h1, h2 = st.h2;
+        let hc, half;
+        if (h1 <= h2) { hc = (h1 + h2) / 2; half = (h2 - h1) / 2; }
+        else { hc = ((h1 + h2 + 360) / 2) % 360; half = (360 - h1 + h2) / 2; }
+        let dh = Math.abs(h - hc);
+        if (dh > 180) dh = 360 - dh;
+        let hd = (half > 0 && dh <= half) ? 1 - dh / half : 0;
+        hd *= Math.min(1, s / 25);
+        if (hd > 0) return Math.max(gd, Math.min(0.6, hd));
+    }
+    return gd;
+}
+
+function isOliveTeal(r, g, b) {
+    const [h, s, v] = rgbToHsv(r, g, b);
+    if (h < 45 || h > 200 || s < 25 || v < 25) return false;
+    if (r >= g) return false;
+    return b >= Math.max(12, g * 0.12);
+}
+
+function sampleMatches(r, g, b, sp, st) {
+    const [h, s, v] = rgbToHsv(r, g, b);
+    let dh = Math.abs(h - sp.h);
+    if (dh > 180) dh = 360 - dh;
+    if (dh > st.s + 5) return false;
+    if (Math.abs(s - sp.s) > 30) return false;
+    if (Math.abs(v - sp.v) > 25) return false;
+    return true;
+}
+
+function isExcluded(r, g, b, st) {
+    for (const sp of greenExcludes) {
+        if (sampleMatches(r, g, b, sp, st)) return true;
+    }
+    return false;
+}
+
+function isSampleGreen(r, g, b, st) {
+    for (const sp of greenSamples) {
+        if (sampleMatches(r, g, b, sp, st)) return true;
+    }
+    return false;
+}
+
+function getGreenness(r, g, b, st) {
+    if (isExcluded(r, g, b, st)) return 0;
+    if (isSampleGreen(r, g, b, st)) return 1;
+    if (st.mode !== 'auto') return isGreenPixel(r, g, b, st) ? 1 : 0;
+    const gd = greenDominance(r, g, b, st);
+    if (gd > 0) return gd;
+    if (st.includeOlive && isOliveTeal(r, g, b)) return 0.55;
+    return 0;
+}
+
+function applyDensityFilter(tArr, w, h, keep) {
+    const n = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+        const y0 = Math.max(0, y - 2), y1 = Math.min(h - 1, y + 2);
+        const ch = y1 - y0 + 1;
+        for (let x = 0; x < w; x++) {
+            const x0 = Math.max(0, x - 2), x1 = Math.min(w - 1, x + 2);
+            const cw = x1 - x0 + 1;
+            let c = 0;
+            for (let ny = y0; ny <= y1; ny++) {
+                const base = ny * w;
+                for (let nx = x0; nx <= x1; nx++) {
+                    if (tArr[base + nx] > 0) c++;
+                }
+            }
+            const thr = Math.max(1, Math.round(5 * (ch * cw) / 25));
+            n[y * w + x] = c >= thr ? 1 : 0;
+        }
+    }
+    for (let i = 0; i < w * h; i++) {
+        if (keep && keep[i]) continue;
+        if (!n[i]) tArr[i] = 0;
+    }
+}
+
+function isGreenPixel(r, g, b, st) {
+    if (isExcluded(r, g, b, st)) return false;
+    if (isSampleGreen(r, g, b, st)) return true;
+    if (st.mode === 'auto') {
+        if (greenDominance(r, g, b, st) > 0) return true;
+        if (st.includeOlive && isOliveTeal(r, g, b)) return true;
+        if (greenSamples.length) {
+            for (const sp of greenSamples) {
+                if (sampleMatches(r, g, b, sp, st)) return true;
+            }
+        }
+        return false;
+    }
+    const [h, s, v] = rgbToHsv(r, g, b);
+    if (st.mode === 'dominant') {
+        const mx = Math.max(r, b);
+        return g > mx && (g - mx) >= st.s && v >= st.v;
+    }
+    if (st.mode === 'sample') {
+        if (!greenSamples.length) return false;
+        for (const sp of greenSamples) {
+            if (sampleMatches(r, g, b, sp, st)) return true;
+        }
+        return false;
+    }
+    if (s < st.s || v < st.v) return false;
+    return st.h1 <= st.h2 ? (h >= st.h1 && h <= st.h2) : (h >= st.h1 || h <= st.h2);
+}
+
+function toggleGreenSampling() {
+    if (!originalImage) { alert('請先載入圖片'); return; }
+    greenSampling = !greenSampling;
+    const btn = document.getElementById('btnSampleGreen');
+    if (greenSampling) {
+        btn.innerHTML = '<span class="shortcut">S</span>✕ 取消取樣';
+        btn.classList.add('active-tool');
+        mainCanvas.style.cursor = 'crosshair';
+        document.getElementById('sampleInfo').textContent = '請在圖片的綠色區域點一下' + (hasSelection() ? '（僅在選取範圍內生效）' : '');
+    } else {
+        btn.innerHTML = '<span class="shortcut">S</span>🎯 點擊取樣綠色';
+        btn.classList.remove('active-tool');
+        mainCanvas.style.cursor = '';
+    }
+}
+
+function sampleGreenAt(x, y) {
+    if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) return;
+    if (hasSelection() && !selectionMask[y * canvas.width + x]) { showToast('此點不在選取範圍內，請在框選區域內取樣'); return; }
+    const px = ctx.getImageData(x, y, 1, 1).data;
+    const [h, s, v] = rgbToHsv(px[0], px[1], px[2]);
+    greenSample = { r: px[0], g: px[1], b: px[2], h, s, v };
+    greenSamples.push(greenSample);
+    document.getElementById('greenMode').value = 'auto';
+    document.getElementById('sampleInfo').textContent =
+        `已取樣 ${greenSamples.length} 個綠色 → RGB(${px[0]},${px[1]},${px[2]}) HSV(${h}°,${s}%,${v}%)`;
+    greenSampling = false;
+    mainCanvas.style.cursor = '';
+    const sb = document.getElementById('btnSampleGreen');
+    sb.innerHTML = '<span class="shortcut">S</span>🎯 再取一個綠色';
+    sb.classList.remove('active-tool');
+    const db = document.getElementById('btnDetectGreen');
+    db.innerHTML = '<span class="shortcut">D</span>✕ 關閉偵測';
+    db.classList.add('active-tool');
+    greenHighlight = true;
+    updateGreenCount();
+    drawOverlay();
+}
+
+function clearGreenSamples() {
+    greenSamples = [];
+    greenSample = null;
+    const si = document.getElementById('sampleInfo');
+    if (si) si.textContent = '';
+    if (greenHighlight) { updateGreenCount(); drawOverlay(); }
+}
+
+function toggleGreenExcluding() {
+    if (!originalImage) { alert('請先載入圖片'); return; }
+    greenExcluding = !greenExcluding;
+    const btn = document.getElementById('btnExcludeGreen');
+    const ei = document.getElementById('excludeInfo');
+    if (greenExcluding) {
+        btn.innerHTML = '<span class="shortcut">X</span>✕ 結束排除';
+        btn.classList.add('active-tool');
+        mainCanvas.style.cursor = 'crosshair';
+        ei.textContent = '點擊被誤判的顏色加入排除，可連點多個' + (hasSelection() ? '（僅在選取範圍內生效）' : '');
+    } else {
+        btn.innerHTML = '<span class="shortcut">X</span>🚫 手動排除';
+        btn.classList.remove('active-tool');
+        mainCanvas.style.cursor = '';
+        ei.textContent = greenExcludes.length ? `已排除 ${greenExcludes.length} 個顏色` : '';
+    }
+}
+
+function addExcludeGreenAt(x, y) {
+    if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height) return;
+    if (hasSelection() && !selectionMask[y * canvas.width + x]) { showToast('此點不在選取範圍內，請在框選區域內加入排除'); return; }
+    const px = ctx.getImageData(x, y, 1, 1).data;
+    const [h, s, v] = rgbToHsv(px[0], px[1], px[2]);
+    greenExcludes.push({ r: px[0], g: px[1], b: px[2], h, s, v });
+    const ei = document.getElementById('excludeInfo');
+    ei.textContent = `已排除 ${greenExcludes.length} 個顏色 → RGB(${px[0]},${px[1]},${px[2]})，可繼續點下一個`;
+    if (greenHighlight) { updateGreenCount(); drawOverlay(); }
+}
+
+function clearGreenExcludes() {
+    greenExcludes = [];
+    const ei = document.getElementById('excludeInfo');
+    if (ei) ei.textContent = '';
+    if (greenHighlight) { updateGreenCount(); drawOverlay(); }
+}
+
+function toggleGreenManualPaint() {
+    if (!originalImage) { alert('請先載入圖片'); return; }
+    greenManualPaint = !greenManualPaint;
+    const btn = document.getElementById('btnManualGreen');
+    const mi = document.getElementById('manualInfo');
+    if (greenManualPaint) {
+        btn.innerHTML = '<span class="shortcut">A</span>✕ 結束手動塗';
+        btn.classList.add('active-tool');
+        mainCanvas.style.cursor = 'crosshair';
+        mi.textContent = '按住滑鼠塗抹要轉成紅色的區域（點「擦除」或按 Shift／右鍵可擦除）。塗抹後按 G 只會轉換塗抹區域' + (hasSelection() ? '，僅在選取範圍內生效' : '');
+    } else {
+        btn.innerHTML = '<span class="shortcut">A</span>✏️ 手動塗綠色';
+        btn.classList.remove('active-tool');
+        mainCanvas.style.cursor = '';
+        mi.textContent = hasManualGreen() ? `已手動標記，按 G 或 ⇧G 轉換` : '';
+        if (greenManualErase) toggleGreenManualErase();
+        if (greenManualUndoStack.length) greenManualUndoStack = [];
+    }
+}
+
+function setGreenManualSize(v) {
+    v = parseInt(v);
+    if (isNaN(v)) return;
+    v = Math.max(1, Math.min(60, v));
+    greenManualSize = v;
+    const s = document.getElementById('greenManualSize');
+    const n = document.getElementById('greenManualSizeVal');
+    if (s) s.value = v;
+    if (n) n.value = v;
+}
+
+function paintGreenManual(x, y, erase) {
+    if (!greenManualMask) greenManualMask = new Uint8Array(canvas.width * canvas.height);
+    const r = greenManualSize;
+    const r2 = r * r;
+    const hasSel = hasSelection();
+    for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+            if (dx * dx + dy * dy > r2) continue;
+            const px = x + dx, py = y + dy;
+            if (px < 0 || px >= canvas.width || py < 0 || py >= canvas.height) continue;
+            if (hasSel && !selectionMask[py * canvas.width + px]) continue;
+            greenManualMask[py * canvas.width + px] = erase ? 0 : 1;
+        }
+    }
+}
+
+function hasManualGreen() {
+    if (!greenManualMask) return false;
+    for (let i = 0; i < greenManualMask.length; i++) {
+        if (greenManualMask[i]) return true;
+    }
+    return false;
+}
+
+function clearGreenManual() {
+    greenManualMask = null;
+    const mi = document.getElementById('manualInfo');
+    if (mi) mi.textContent = '';
+    if (greenHighlight) updateGreenCount();
+    drawOverlay();
+}
+
+const GREEN_PRESETS = {
+    all: [40, 200],
+    green: [90, 150],
+    lime: [50, 90],
+    teal: [140, 200]
+};
+
+function setGreenPreset(name) {
+    const [h1, h2] = GREEN_PRESETS[name];
+    document.getElementById('greenHueMin').value = h1;
+    document.getElementById('greenHueMinVal').value = h1;
+    document.getElementById('greenHueMax').value = h2;
+    document.getElementById('greenHueMaxVal').value = h2;
+    document.querySelectorAll('.green-presets .tag').forEach(t => t.classList.toggle('active', t.dataset.preset === name));
+    if (greenHighlight) { updateGreenCount(); drawOverlay(); }
+}
+
+function countGreenPixels() {
+    if (!originalImage || !baseImageData) return 0;
+    const data = baseImageData.data;
+    const st = getGreenSettings();
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+        if (isGreenPixel(data[i], data[i + 1], data[i + 2], st) || (greenManualMask && greenManualMask[i / 4])) count++;
+    }
+    return count;
+}
+
+function updateGreenCount() {
+    const el = document.getElementById('greenCount');
+    if (!el) return;
+    greenDetectedCount = countGreenPixels();
+    const pct = greenDetectedCount / (canvas.width * canvas.height) * 100;
+    el.textContent = `偵測到 ${greenDetectedCount.toLocaleString()} 個綠色像素 (${pct.toFixed(2)}%)`;
+}
+
+function toggleGreenHighlight() {
+    if (!originalImage) { alert('請先載入圖片'); return; }
+    if (document.getElementById('greenMode').value === 'sample' && !greenSample) {
+        alert('取樣模式需要先點擊圖片：請按「點擊取樣綠色」，再在圖片的綠色區域上點一下');
+        return;
+    }
+    greenHighlight = !greenHighlight;
+    const btn = document.getElementById('btnDetectGreen');
+    if (greenHighlight) {
+        btn.innerHTML = '<span class="shortcut">D</span>✕ 關閉偵測';
+        btn.classList.add('active-tool');
+        updateGreenCount();
+    } else {
+        btn.innerHTML = '<span class="shortcut">D</span>🔍 偵測綠色';
+        btn.classList.remove('active-tool');
+        document.getElementById('greenCount').textContent = '';
+    }
+    drawOverlay();
+}
+
+function resetGreenHighlight() {
+    greenHighlight = false;
+    greenSampling = false;
+    greenSample = null;
+    greenSamples = [];
+    greenExcluding = false;
+    greenExcludes = [];
+    greenManualPaint = false;
+    greenManualPainting = false;
+    greenManualMask = null;
+    greenManualErase = false;
+    greenManualUndoStack = [];
+    mainCanvas.style.cursor = '';
+    const btn = document.getElementById('btnDetectGreen');
+    if (btn) { btn.innerHTML = '<span class="shortcut">D</span>🔍 偵測綠色'; btn.classList.remove('active-tool'); }
+    const sb = document.getElementById('btnSampleGreen');
+    if (sb) { sb.innerHTML = '<span class="shortcut">S</span>🎯 點擊取樣綠色'; sb.classList.remove('active-tool'); }
+    const eb = document.getElementById('btnExcludeGreen');
+    if (eb) { eb.innerHTML = '<span class="shortcut">X</span>🚫 手動排除'; eb.classList.remove('active-tool'); }
+    const ei = document.getElementById('excludeInfo');
+    if (ei) ei.textContent = '';
+    const mb = document.getElementById('btnManualGreen');
+    if (mb) { mb.innerHTML = '<span class="shortcut">A</span>✏️ 手動塗綠色'; mb.classList.remove('active-tool'); }
+    const meb = document.getElementById('btnManualErase');
+    if (meb) { meb.innerHTML = '<span class="shortcut">A</span>🧽 擦除'; meb.classList.remove('active-tool'); }
+    const mi = document.getElementById('manualInfo');
+    if (mi) mi.textContent = '';
+    const el = document.getElementById('greenCount');
+    if (el) el.textContent = '';
+    const si = document.getElementById('sampleInfo');
+    if (si) si.textContent = '';
+}
+
+function isGreenPixelEnhanced(r, g, b, st) {
+    if (isExcluded(r, g, b, st)) return false;
+    if (isSampleGreen(r, g, b, st)) return true;
+    const [h, s, v] = rgbToHsv(r, g, b);
+    if (st.mode === 'dominant') {
+        const mx = Math.max(r, b);
+        return g > mx && (g - mx) >= Math.max(2, st.s - 15) && v >= 3;
+    }
+    if (st.mode === 'sample') {
+        if (!greenSample) return false;
+        let dh = Math.abs(h - greenSample.h);
+        if (dh > 180) dh = 360 - dh;
+        return dh <= st.s + 35 && v >= 3;
+    }
+    const h1 = (st.h1 - 30 + 360) % 360;
+    const h2 = (st.h2 + 30) % 360;
+    const inHue = h1 <= h2 ? (h >= h1 && h <= h2) : (h >= h1 || h <= h2);
+    return inHue && s >= 3 && v >= 3;
+}
+
+function isAlreadyRed(r, g, b) {
+    if (r < 60) return false;
+    const mx = Math.max(g, b);
+    if (r - mx < 15) return false;
+    return Math.abs(g - b) <= 40;
+}
+
+function applySmoothRed(data, w, h, tArr, wall) {
+    const r = 8;
+    const ws = 2 * r + 1;
+    const tmp = new Float32Array(w * h);
+    const sArr = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+        const row = y * w;
+        let sum = 0;
+        for (let k = 0; k <= r; k++) sum += tArr[row + Math.min(k, w - 1)];
+        for (let x = 0; x < w; x++) {
+            tmp[row + x] = sum / ws;
+            const L = Math.max(x - r, 0);
+            const R = Math.min(x + r, w - 1);
+            const nL = Math.max(x + 1 - r, 0);
+            const nR = Math.min(x + 1 + r, w - 1);
+            if (nL > L) sum -= tArr[row + L];
+            if (nR > R) sum += tArr[row + nR];
+        }
+    }
+    for (let x = 0; x < w; x++) {
+        let sum = 0;
+        for (let k = 0; k <= r; k++) sum += tmp[Math.min(k, h - 1) * w + x];
+        for (let y = 0; y < h; y++) {
+            const i = y * w + x;
+            sArr[i] = (wall && wall[i]) ? 0 : sum / ws;
+            const L = Math.max(y - r, 0);
+            const R = Math.min(y + r, h - 1);
+            const nL = Math.max(y + 1 - r, 0);
+            const nR = Math.min(y + 1 + r, h - 1);
+            if (nL > L) sum -= tmp[L * w + x];
+            if (nR > R) sum += tmp[nR * w + x];
+        }
+    }
+    for (let i = 0; i < data.length; i += 4) {
+        const px = i / 4;
+        const t0 = (tArr[px] > 0 && !(wall && wall[px])) ? 1 : sArr[px];
+        if (t0 <= 0) continue;
+        const [hh, ss, vv] = rgbToHsv(data[i], data[i + 1], data[i + 2]);
+        const tv = Math.min(100, Math.round(vv + (100 - vv) * 0.35));
+        const [rr, gr, br] = hsvToRgb(0, ss, tv);
+        data[i] = Math.round(data[i] + (rr - data[i]) * t0);
+        data[i + 1] = Math.round(data[i + 1] + (gr - data[i + 1]) * t0);
+        data[i + 2] = Math.round(data[i + 2] + (br - data[i + 2]) * t0);
+    }
+}
+
+let toastTimer = null;
+function showToast(msg) {
+    let t = document.getElementById('toast');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = 'toast';
+        t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(0,0,0,0.85);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:9999;pointer-events:none;transition:opacity .25s';
+        document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 2600);
+}
+
+function enhancedGreenToRed() {
+    if (!originalImage) { alert('請先載入圖片'); return; }
+    const st = getGreenSettings();
+    saveState();
+    const w = canvas.width, h = canvas.height;
+    const imageData = ctx.getImageData(0, 0, w, h);
+    const data = imageData.data;
+    const hasSel = hasSelection();
+    const onlyManual = !greenHighlight && (greenManualMask ? (() => { for (let i = 0; i < greenManualMask.length; i++) if (greenManualMask[i]) return true; return false; })() : false);
+    const mask = new Uint8Array(w * h);
+    const st2 = { ...st, s: Math.max(4, Math.round(st.s * 0.5)), v: Math.round(st.v * 0.5) };
+
+    for (let i = 0; i < w * h; i++) {
+        if (hasSel && !selectionMask[i]) continue;
+        const j = i * 4;
+        if (isAlreadyRed(data[j], data[j + 1], data[j + 2])) continue;
+        if (onlyManual) {
+            if (greenManualMask[i]) mask[i] = 1;
+            continue;
+        }
+        const gd = (st.mode === 'auto')
+            ? getGreenness(data[j], data[j + 1], data[j + 2], st2)
+            : (isGreenPixelEnhanced(data[j], data[j + 1], data[j + 2], st) ? 1 : 0);
+        if (gd > 0 || (greenManualMask && greenManualMask[i])) mask[i] = 1;
+    }
+    applyDensityFilter(mask, w, h, greenManualMask);
+
+    let cur = mask;
+    if (!onlyManual) {
+    for (let it = 0; it < 2; it++) {
+        const next = new Uint8Array(cur);
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                const i = y * w + x;
+                if (cur[i]) continue;
+                const xi = x > 0, xs = x < w - 1, yi = y > 0, ys = y < h - 1;
+                if ((xi && cur[i - 1]) || (xs && cur[i + 1]) || (yi && cur[i - w]) || (ys && cur[i + w])) {
+                    const j = i * 4;
+                    if (isAlreadyRed(data[j], data[j + 1], data[j + 2])) continue;
+                    const [hs, ss, vs] = rgbToHsv(data[j], data[j + 1], data[j + 2]);
+                    if (vs >= 25 && ss >= 25 && getGreenness(data[j], data[j + 1], data[j + 2], st) <= 0) continue;
+                    next[i] = 1;
+                }
+            }
+        }
+        cur = next;
+    }
+    }
+
+    const tArr = new Float32Array(w * h);
+    let count = 0;
+    for (let i = 0; i < w * h; i++) {
+        if (!cur[i]) continue;
+        tArr[i] = 1;
+        count++;
+    }
+    const selWall = hasSel ? new Uint8Array(w * h) : null;
+    if (hasSel) for (let i = 0; i < w * h; i++) selWall[i] = selectionMask[i] ? 0 : 1;
+    applySmoothRed(data, w, h, tArr, selWall);
+
+    ctx.putImageData(imageData, 0, 0);
+    baseImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    originalImageSrc = canvas.toDataURL('image/png');
+    drawHistogram();
+    saveFullStateDebounced();
+    if (greenHighlight) updateGreenCount();
+    if (greenManualMask) { greenManualMask = null; greenManualUndoStack = []; const mi = document.getElementById('manualInfo'); if (mi) mi.textContent = ''; drawOverlay(); }
+    showToast(count > 0 ? (onlyManual ? `已將塗抹區域 ${count.toLocaleString()} 個像素轉為紅色` : `已將 ${count.toLocaleString()} 個像素轉為紅色`) : '未偵測到綠色像素');
+}
+
+function greenToRed() {
+    if (!originalImage) { alert('請先載入圖片'); return; }
+    const st = getGreenSettings();
+    saveState();
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    const w = canvas.width, h = canvas.height;
+    const hasSel = hasSelection();
+    const onlyManual = !greenHighlight && (greenManualMask ? (() => { for (let i = 0; i < greenManualMask.length; i++) if (greenManualMask[i]) return true; return false; })() : false);
+    const tArr = new Float32Array(w * h);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+        const px = i / 4;
+        if (hasSel && !selectionMask[px]) continue;
+        if (isAlreadyRed(data[i], data[i + 1], data[i + 2])) continue;
+        if (onlyManual) {
+            if (!greenManualMask[px]) continue;
+            tArr[px] = 1;
+            count++;
+            continue;
+        }
+        const gd = getGreenness(data[i], data[i + 1], data[i + 2], st);
+        const manual = greenManualMask && greenManualMask[px];
+        if (gd <= 0 && !manual) continue;
+        tArr[px] = manual ? 1 : Math.max(0, Math.min(1, gd));
+        count++;
+    }
+    applyDensityFilter(tArr, w, h, greenManualMask);
+    count = 0;
+    for (let i = 0; i < w * h; i++) if (tArr[i] > 0) count++;
+    const selWall = hasSel ? new Uint8Array(w * h) : null;
+    if (hasSel) for (let i = 0; i < w * h; i++) selWall[i] = selectionMask[i] ? 0 : 1;
+    applySmoothRed(data, w, h, tArr, selWall);
+    ctx.putImageData(imageData, 0, 0);
+    baseImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    originalImageSrc = canvas.toDataURL('image/png');
+    drawHistogram();
+    saveFullStateDebounced();
+    if (greenHighlight) updateGreenCount();
+    if (greenManualMask) { greenManualMask = null; greenManualUndoStack = []; const mi = document.getElementById('manualInfo'); if (mi) mi.textContent = ''; drawOverlay(); }
+    showToast(count > 0
+        ? (onlyManual ? `已將塗抹區域 ${count.toLocaleString()} 個像素轉為紅色` : `已將 ${count.toLocaleString()} 個綠色像素全部轉為紅色`)
+        : '未偵測到綠色像素，請降低「敏感度」或亮度門檻');
+}
+
+['greenHueMin', 'greenHueMax', 'greenSatMin', 'greenValMin'].forEach(id => {
+    const slider = document.getElementById(id);
+    const num = document.getElementById(id + 'Val');
+    const sync = () => {
+        let v = parseInt(num.value);
+        if (isNaN(v)) { num.value = slider.value; return; }
+        v = Math.max(parseInt(slider.min), Math.min(parseInt(slider.max), v));
+        num.value = v;
+        slider.value = v;
+        if (greenHighlight) { updateGreenCount(); drawOverlay(); }
+    };
+    slider.addEventListener('input', e => {
+        num.value = e.target.value;
+        if (greenHighlight) { updateGreenCount(); drawOverlay(); }
+    });
+    num.addEventListener('change', sync);
+});
+
+document.getElementById('greenMode').addEventListener('change', () => {
+    if (greenHighlight) { updateGreenCount(); drawOverlay(); }
+});
+
+// --- Image Adjustments ---
+['chR', 'chG', 'chB', 'brightness', 'contrast', 'saturation', 'temperature'].forEach(id => {
+    const el = document.getElementById(id);
+    let saved = false;
+    el.addEventListener('mousedown', () => { saved = false; });
+    el.addEventListener('input', e => {
+        if (!saved) { saveState(); saved = true; }
+        const valMap = { chR: 'chR', chG: 'chG', chB: 'chB', brightness: 'brightness', contrast: 'contrast', saturation: 'saturation', temperature: 'temperature' };
+        const valIdMap = { chR: 'chRVal', chG: 'chGVal', chB: 'chBVal', brightness: 'brightVal', contrast: 'contrastVal', saturation: 'satVal', temperature: 'tempVal' };
+        currentAdjustments[valMap[id]] = parseInt(e.target.value);
+        document.getElementById(valIdMap[id]).value = e.target.value;
+        if (hasSelection()) {
+            applyAdjustments();
+            drawOverlay();
+        } else {
+            drawImage();
+        }
+        saveFullStateDebounced();
+    });
+});
+
+// Number input sync: typing a value updates the slider and triggers adjustment
+// Double-click to edit; Enter confirms and exits the edit; other fields stay usable.
+const valToSlider = { chRVal: 'chR', chGVal: 'chG', chBVal: 'chB', brightVal: 'brightness', contrastVal: 'contrast', satVal: 'saturation', tempVal: 'temperature' };
+Object.values(valToSlider).forEach(sliderId => {
+    const valId = Object.keys(valToSlider).find(k => valToSlider[k] === sliderId);
+    const el = document.getElementById(valId);
+    let saved = false;
+    el.readOnly = true;
+    el.addEventListener('dblclick', () => {
+        el.readOnly = false;
+        el.focus();
+        el.select();
+        saved = false;
+    });
+    el.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+    });
+    el.addEventListener('blur', () => {
+        el.readOnly = true;
+    });
+    el.addEventListener('change', e => {
+        if (!saved) { saveState(); saved = true; }
+        const slider = document.getElementById(sliderId);
+        let v = parseInt(e.target.value);
+        if (isNaN(v)) { e.target.value = slider.value; return; }
+        v = Math.max(parseInt(slider.min), Math.min(parseInt(slider.max), v));
+        e.target.value = v;
+        slider.value = v;
+        const valMap = { chR: 'chR', chG: 'chG', chB: 'chB', brightness: 'brightness', contrast: 'contrast', saturation: 'saturation', temperature: 'temperature' };
+        currentAdjustments[valMap[sliderId]] = v;
+        if (hasSelection()) { applyAdjustments(); drawOverlay(); }
+        else { drawImage(); }
+        saveFullStateDebounced();
+    });
+});
+
+function resetAdjustments() {
+    ['chR', 'chG', 'chB', 'brightness', 'contrast', 'saturation', 'temperature'].forEach(k => {
+        currentAdjustments[k] = 0;
+        const el = document.getElementById(k);
+        if (el) el.value = 0;
+    });
+    document.getElementById('chRVal').value = '0';
+    document.getElementById('chGVal').value = '0';
+    document.getElementById('chBVal').value = '0';
+    document.getElementById('brightVal').value = '0';
+    document.getElementById('contrastVal').value = '0';
+    document.getElementById('satVal').value = '0';
+    document.getElementById('tempVal').value = '0';
+    currentFilter = 'none';
+    document.querySelectorAll('.tag').forEach(t => t.classList.remove('active'));
+}
+
+function revertToOriginal() {
+    const src = trueOriginalImage || originalImage;
+    if (!src) { alert('請先載入圖片'); return; }
+    saveState();
+    resetAdjustments();
+    clearSelection();
+    resetGreenHighlight();
+    selectionHistory = [];
+    _historyDirty = true;
+    _historyEditIdx = null;
+    updateSelectionHistoryUI();
+    const w = src.width, h = src.height;
+    canvas.width = w; canvas.height = h;
+    overlayCanvas.width = w; overlayCanvas.height = h;
+    const tmpC = document.createElement('canvas');
+    tmpC.width = w; tmpC.height = h;
+    tmpC.getContext('2d').drawImage(src, 0, 0);
+    baseImageData = tmpC.getContext('2d').getImageData(0, 0, w, h);
+    ctx.putImageData(baseImageData, 0, 0);
+    if (trueOriginalSrc) originalImageSrc = trueOriginalSrc;
+    else originalImageSrc = tmpC.toDataURL('image/png');
+    drawHistogram();
+    drawOverlay();
+    updateHistoryButtons();
+    saveFullState();
+    zoomToFit();
+}
+
+function applyAdjustments() {
+    if (!originalImage || !baseImageData) return;
+    const hasSel = hasSelection();
+
+    // Track selection history when adjustments are applied
+    if (hasSel && (currentAdjustments.chR || currentAdjustments.chG || currentAdjustments.chB ||
+        currentAdjustments.brightness || currentAdjustments.contrast ||
+        currentAdjustments.saturation || currentAdjustments.temperature)) {
+        saveSelectionToHistory();
+    }
+
+    if (!hasSel) {
+        ctx.putImageData(baseImageData, 0, 0);
+    }
+
+    const canvasData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const canvasPixels = canvasData.data;
+    const basePixels = baseImageData.data;
+    const { chR, chG, chB, brightness, contrast, saturation, temperature } = currentAdjustments;
+    const contrastFactor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+
+    for (let i = 0; i < canvasPixels.length; i += 4) {
+        const px = i / 4;
+        if (hasSel && !selectionMask[px]) continue;
+
+        let r = basePixels[i], g = basePixels[i + 1], b = basePixels[i + 2];
+
+        r += chR; g += chG; b += chB;
+
+        if (brightness !== 0) {
+            r += brightness * 2.55;
+            g += brightness * 2.55;
+            b += brightness * 2.55;
+        }
+
+        if (contrast !== 0) {
+            r = contrastFactor * (r - 128) + 128;
+            g = contrastFactor * (g - 128) + 128;
+            b = contrastFactor * (b - 128) + 128;
+        }
+
+        if (saturation !== 0) {
+            const gray = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            const s = 1 + saturation / 100;
+            r = gray + s * (r - gray);
+            g = gray + s * (g - gray);
+            b = gray + s * (b - gray);
+        }
+
+        if (temperature !== 0) {
+            r += temperature * 0.8;
+            b -= temperature * 0.8;
+        }
+
+        canvasPixels[i] = Math.max(0, Math.min(255, r));
+        canvasPixels[i + 1] = Math.max(0, Math.min(255, g));
+        canvasPixels[i + 2] = Math.max(0, Math.min(255, b));
+    }
+
+    ctx.putImageData(canvasData, 0, 0);
+    if (currentFilter !== 'none') applyFilterToCanvas(currentFilter);
+}
+
+function applyFilterToCanvas(filter) {
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    const hasSel = hasSelection();
+
+    for (let i = 0; i < data.length; i += 4) {
+        const px = i / 4;
+        if (hasSel && !selectionMask[px]) continue;
+
+        let r = data[i], g = data[i + 1], b = data[i + 2];
+
+        switch (filter) {
+            case 'grayscale': {
+                const avg = 0.299 * r + 0.587 * g + 0.114 * b;
+                r = g = b = avg;
+                break;
+            }
+            case 'sepia': {
+                const tr = 0.393 * r + 0.769 * g + 0.189 * b;
+                const tg = 0.349 * r + 0.686 * g + 0.168 * b;
+                const tb = 0.272 * r + 0.534 * g + 0.131 * b;
+                r = tr; g = tg; b = tb;
+                break;
+            }
+            case 'invert': { r = 255 - r; g = 255 - g; b = 255 - b; break; }
+            case 'vintage': {
+                r = r * 0.393 + g * 0.769 + b * 0.189;
+                g = r * 0.349 + g * 0.686 + b * 0.168;
+                b = r * 0.272 + g * 0.534 + b * 0.131;
+                r = Math.min(255, r * 1.1 + 20);
+                g = Math.min(255, g * 1.0 + 10);
+                b = Math.min(255, b * 0.8);
+                break;
+            }
+            case 'cold': { r *= 0.85; b = Math.min(255, b * 1.2 + 15); g *= 0.95; break; }
+            case 'warm': { r = Math.min(255, r * 1.15 + 10); g *= 1.05; b *= 0.85; break; }
+            case 'dramatic': {
+                const avg = 0.299 * r + 0.587 * g + 0.114 * b;
+                const f = 1.5;
+                r = Math.max(0, Math.min(255, avg + f * (r - avg)));
+                g = Math.max(0, Math.min(255, avg + f * (g - avg)));
+                b = Math.max(0, Math.min(255, avg + f * (b - avg)));
+                r = Math.min(255, r * 1.1);
+                break;
+            }
+        }
+        data[i] = Math.max(0, Math.min(255, r));
+        data[i + 1] = Math.max(0, Math.min(255, g));
+        data[i + 2] = Math.max(0, Math.min(255, b));
+    }
+    ctx.putImageData(imageData, 0, 0);
+}
+
+function applyFilter(name) {
+    if (!originalImage) return;
+    saveState();
+    currentFilter = name;
+    document.querySelectorAll('.tag').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+    if (hasSelection()) {
+        applyAdjustments();
+        drawOverlay();
+    } else {
+        drawImage();
+    }
+}
+
+// --- Histogram ---
+function drawHistogram() {
+    if (!originalImage) return;
+    const histCanvas = document.getElementById('histogramCanvas');
+    const hctx = histCanvas.getContext('2d');
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    const hasSel = hasSelection();
+
+    const rHist = new Uint32Array(256);
+    const gHist = new Uint32Array(256);
+    const bHist = new Uint32Array(256);
+
+    for (let i = 0; i < data.length; i += 4) {
+        if (hasSel && !selectionMask[i / 4]) continue;
+        rHist[data[i]]++;
+        gHist[data[i + 1]]++;
+        bHist[data[i + 2]]++;
+    }
+
+    const max = Math.max(1, ...rHist, ...gHist, ...bHist);
+    const w = histCanvas.width, h = histCanvas.height;
+    hctx.clearRect(0, 0, w, h);
+
+    const drawChannel = (hist, color) => {
+        hctx.beginPath();
+        hctx.moveTo(0, h);
+        for (let i = 0; i < 256; i++) {
+            hctx.lineTo(i / 255 * w, h - (hist[i] / max) * h);
+        }
+        hctx.lineTo(w, h);
+        hctx.closePath();
+        hctx.fillStyle = color;
+        hctx.fill();
+    };
+
+    drawChannel(rHist, 'rgba(239,68,68,0.4)');
+    drawChannel(gHist, 'rgba(34,197,94,0.4)');
+    drawChannel(bHist, 'rgba(59,130,246,0.4)');
+}
+
+// --- Palette ---
+function extractPalette() {
+    if (!originalImage) return;
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imageData.data;
+    const step = Math.max(1, Math.floor(data.length / 4 / 5000));
+    const pixels = [];
+    const hasSel = hasSelection();
+
+    for (let i = 0; i < data.length; i += step * 4) {
+        if (hasSel && !selectionMask[i / 4]) continue;
+        pixels.push([data[i], data[i + 1], data[i + 2]]);
+    }
+
+    const k = 8;
+    let centroids = [];
+    const used = new Set();
+    while (centroids.length < k && centroids.length < pixels.length) {
+        const idx = Math.floor(Math.random() * pixels.length);
+        if (!used.has(idx)) { used.add(idx); centroids.push([...pixels[idx]]); }
+    }
+
+    for (let iter = 0; iter < 15; iter++) {
+        const sums = Array.from({ length: k }, () => [0, 0, 0, 0]);
+        for (const px of pixels) {
+            let minD = Infinity, minI = 0;
+            for (let c = 0; c < centroids.length; c++) {
+                const d = (px[0] - centroids[c][0]) ** 2 + (px[1] - centroids[c][1]) ** 2 + (px[2] - centroids[c][2]) ** 2;
+                if (d < minD) { minD = d; minI = c; }
+            }
+            sums[minI][0] += px[0]; sums[minI][1] += px[1]; sums[minI][2] += px[2]; sums[minI][3]++;
+        }
+        for (let c = 0; c < centroids.length; c++) {
+            if (sums[c][3] > 0) {
+                centroids[c] = [sums[c][0] / sums[c][3], sums[c][1] / sums[c][3], sums[c][2] / sums[c][3]];
+            }
+        }
+    }
+
+    centroids.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+    const paletteEl = document.getElementById('palette');
+    paletteEl.innerHTML = '';
+    centroids.forEach(c => {
+        const hex = rgbToHex(c[0], c[1], c[2]);
+        const swatch = document.createElement('div');
+        swatch.className = 'swatch';
+        swatch.style.background = hex;
+        swatch.title = hex;
+        swatch.onclick = () => {
+            picker.value = hex;
+            updateColorFromRGB(Math.round(c[0]), Math.round(c[1]), Math.round(c[2]));
+        };
+        paletteEl.appendChild(swatch);
+    });
+}
+
+// --- Export ---
+function exportImage(format) {
+    if (!originalImage) return;
+    const link = document.createElement('a');
+    link.download = `edited.${format}`;
+    link.href = canvas.toDataURL(`image/${format}`, 0.95);
+    link.click();
+}
+
+// --- Zoom ---
+const canvasBox = document.querySelector('.canvas-box');
+
+function applyZoom() {
+    canvasBox.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+    document.getElementById('zoomLevel').textContent = Math.round(zoomLevel * 100) + '%';
+    if (compareMode) syncCompareZoom();
+}
+
+function zoomIn() { setZoom(zoomLevel * 1.25); }
+function zoomOut() { setZoom(zoomLevel / 1.25); }
+
+function setZoom(z) {
+    const oldZ = zoomLevel;
+    zoomLevel = Math.max(0.1, Math.min(20, z));
+    const ratio = zoomLevel / oldZ;
+    panX = panX * ratio;
+    panY = panY * ratio;
+    applyZoom();
+}
+
+function zoomReset() {
+    zoomLevel = 1;
+    panX = 0;
+    panY = 0;
+    applyZoom();
+}
+
+function zoomToFit() {
+    if (!originalImage) return;
+    const wRect = canvasWrapper.getBoundingClientRect();
+    const pad = 20;
+    const scale = Math.min((wRect.width - pad) / originalImage.width, (wRect.height - pad) / originalImage.height);
+    zoomLevel = scale;
+    panX = originalImage.width * (1 - scale) / 2;
+    panY = originalImage.height * (1 - scale) / 2;
+    applyZoom();
+}
+
+canvasWrapper.addEventListener('wheel', e => {
+    if (!originalImage) return;
+    e.preventDefault();
+    const wRect = canvasWrapper.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) {
+        const factor = Math.max(0.8, Math.min(1.25, Math.exp(-e.deltaY * 0.003)));
+        const oldZ = zoomLevel;
+        zoomLevel = Math.max(0.1, Math.min(20, zoomLevel * factor));
+        const mx = e.clientX - wRect.left - wRect.width / 2;
+        const my = e.clientY - wRect.top - wRect.height / 2;
+        const ratio = zoomLevel / oldZ;
+        panX = mx * (1 - ratio) + panX;
+        panY = my * (1 - ratio) + panY;
+    } else {
+        panX -= e.deltaX;
+        panY -= e.deltaY;
+    }
+    applyZoom();
+}, { passive: false });
+
+let spaceHeld = false;
+document.addEventListener('keydown', e => {
+    if (e.code === 'Space' && !e.target.matches('input,textarea,select')) {
+        spaceHeld = true;
+        canvasWrapper.style.cursor = 'grab';
+        e.preventDefault();
+    }
+});
+document.addEventListener('keyup', e => {
+    if (e.code === 'Space') {
+        spaceHeld = false;
+        canvasWrapper.style.cursor = '';
+    }
+});
+
+canvasWrapper.addEventListener('mousedown', e => {
+    if (e.button === 1 || e.button === 2 || (e.button === 0 && (e.altKey || spaceHeld))) {
+        isPanning = true;
+        panStart = { x: e.clientX - panX, y: e.clientY - panY };
+        canvasWrapper.style.cursor = 'grabbing';
+        e.preventDefault();
+    }
+});
+canvasWrapper.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('mousemove', e => {
+    if (!isPanning) return;
+    panX = e.clientX - panStart.x;
+    panY = e.clientY - panStart.y;
+    applyZoom();
+});
+document.addEventListener('mouseup', () => {
+    if (isPanning) {
+        isPanning = false;
+        canvasWrapper.style.cursor = spaceHeld ? 'grab' : '';
+    }
+});
+
+// --- Init ---
+let compareMode = false;
+
+function toggleCompare() {
+    if (!originalImage) return;
+    compareMode = !compareMode;
+    const btn = document.getElementById('btnCompare');
+    const compareView = document.getElementById('compareView');
+    if (compareMode) {
+        compareView.style.display = 'flex';
+        btn.innerHTML = '<span class="shortcut">C</span>✕ 關閉對比';
+        btn.classList.add('active-tool');
+        requestAnimationFrame(fitCompareSize);
+    } else {
+        compareView.style.display = 'none';
+        btn.innerHTML = '<span class="shortcut">C</span>🔍 對比原圖';
+        btn.classList.remove('active-tool');
+    }
+}
+
+function fitCompareSize() {
+    const src = trueOriginalImage || originalImage;
+    if (!src) return;
+    const origCanvas = document.getElementById('compareOriginal');
+    origCanvas.width = src.width;
+    origCanvas.height = src.height;
+    origCanvas.getContext('2d').drawImage(src, 0, 0);
+    const compareBox = document.getElementById('compareBox');
+    compareBox.style.transformOrigin = '0 0';
+    syncCompareZoom();
+}
+
+function syncCompareZoom() {
+    const compareBox = document.getElementById('compareBox');
+    if (!compareBox) return;
+    compareBox.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomLevel})`;
+}
+
+window.addEventListener('resize', () => {
+    if (compareMode) requestAnimationFrame(fitCompareSize);
+});
+
+// --- Init ---
+(async function() {
+    await openDB();
+    currentProjectId = (await dbLoad('currentProjectId')) || null;
+    currentProjectName = (await dbLoad('currentProjectName')) || '';
+    await recoverOrphanProjects();
+    const restored = await restoreFullState();
+    if (!restored) {
+        // Draw placeholder
+        ctx.fillStyle = '#1a1a2e';
+        ctx.fillRect(0, 0, 800, 600);
+        ctx.font = '20px Segoe UI';
+        ctx.fillStyle = '#444';
+        ctx.textAlign = 'center';
+        ctx.fillText('載入圖片以開始編輯', 400, 300);
+    }
+    document.getElementById('picker').dispatchEvent(new Event('input'));
+    updateHistoryButtons();
+    updateGalleryButton();
+    updateSelectionHistoryUI();
+    document.getElementById('currentProjectLabel').textContent = currentProjectName;
+})();
+</script>
+</body>
+</html>
+</script>
+</body>
+</html>
