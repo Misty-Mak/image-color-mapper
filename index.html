@@ -308,7 +308,53 @@
             <button class="secondary" onclick="invertSelection()"><span class="shortcut">I</span>反轉選取</button>
         </div>
 
-        <!-- Color Picker -->
+        <!-- Undo / Redo -->
+        <div class="panel">
+            <div class="panel-title">操作歷史 <span style="font-size:10px;color:#888;font-weight:400" id="historyInfo"></span></div>
+            <div style="display:flex;gap:4px">
+                <button class="secondary" onclick="undo()" id="btnUndo" style="flex:1">↩ 撤回</button>
+                <button class="secondary" onclick="redo()" id="btnRedo" style="flex:1">重做 ↪</button>
+            </div>
+            <div style="font-size:11px;color:#666;margin-top:4px">Ctrl+Z 撤回 · Ctrl+Y 重做</div>
+            <button style="background:#7c3aed" onclick="revertToOriginal()"><span class="shortcut">Ctrl+Shift+F</span>🔙 回到原圖</button>
+        </div>
+    
+        <div class="panel">
+            <div class="panel-title">綠色轉換</div>
+            <div style="display:flex;gap:4px;margin-top:8px">
+                <button id="btnSampleGreen" class="secondary" onclick="toggleGreenSampling()" style="margin:0"><span class="shortcut">S</span>🎯 點擊取樣綠色</button>
+                <button class="secondary" onclick="clearGreenSamples()" style="margin:0;flex:0 0 74px">🗑 清除</button>
+            </div>
+            <div id="sampleInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
+            <div style="display:flex;gap:4px;margin-top:8px">
+                <button id="btnExcludeGreen" class="secondary" onclick="toggleGreenExcluding()" style="margin:0"><span class="shortcut">X</span>🚫 手動排除</button>
+                <button class="secondary" onclick="clearGreenExcludes()" style="margin:0;flex:0 0 74px">🗑 清除</button>
+            </div>
+            <div id="excludeInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
+            <div style="display:flex;gap:4px;margin-top:8px">
+                <button id="btnManualGreen" class="secondary" onclick="toggleGreenManualPaint()" style="margin:0"><span class="shortcut">A</span>✏️ 手動塗綠色</button>
+                <button id="btnManualErase" class="secondary" onclick="toggleGreenManualErase()" style="margin:0"><span class="shortcut">A</span>🧽 擦除</button>
+                <button class="secondary" onclick="undoGreenManual()" style="margin:0;flex:0 0 74px">↺ 復原</button>
+                <button class="secondary" onclick="clearGreenManual()" style="margin:0;flex:0 0 74px"><span class="shortcut">Q</span>🗑 清除</button>
+            </div>
+            <div id="manualInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
+            <div class="brush-size-row">
+                <label for="greenManualSize">標記粗細</label>
+                <input type="range" id="greenManualSize" min="1" max="60" value="8" oninput="setGreenManualSize(this.value)">
+                <input class="val-input" id="greenManualSizeVal" type="number" min="1" max="60" value="8" onchange="setGreenManualSize(this.value)">
+            </div>
+            <button id="btnDetectGreen" class="secondary" onclick="toggleGreenHighlight()"><span class="shortcut">D</span>🔍 偵測綠色</button>
+            <div class="brush-size-row">
+                <label for="greenHighlightColor">標記顏色</label>
+                <input type="color" id="greenHighlightColor" value="#ff00ff" oninput="setGreenHighlightColor(this.value)" style="flex:0 0 32px;height:26px;padding:0;background:none;border:1px solid #555">
+                <span style="font-size:9px;color:#666">選易看清的顏色</span>
+            </div>
+            <div id="greenCount" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
+            <button onclick="greenToRed()"><span class="shortcut">G</span>🔴 綠色轉紅色</button>
+            <button onclick="enhancedGreenToRed()" style="background:#b91c1c"><span class="shortcut">⇧G</span>🔴 加強版綠轉紅（完整）</button>
+            <div style="font-size:10px;color:#888">加強版：放寬色相範圍、含陰影與邊緣暈染，並把偵測到的綠色全部改為紅色。</div>
+                    </div>
+    <!-- Color Picker -->
         <div class="panel">
             <div class="panel-title">色彩選擇器</div>
             <label>
@@ -323,6 +369,66 @@
                 <div class="ch r">R:233</div>
                 <div class="ch g">G:69</div>
                 <div class="ch b">B:96</div>
+            </div>
+        </div>
+
+        <!-- Adjustments -->
+        <div class="panel">
+            <div class="panel-title">影像調整 <span style="font-size:10px;color:#888;font-weight:400" id="adjustScopeLabel">(全圖)</span></div>
+            <div class="slider-group">
+                <label style="color:#ef4444">R</label>
+                <input type="range" id="chR" min="-255" max="255" value="0" style="accent-color:#ef4444">
+                <input class="val-input" id="chRVal" type="number" min="-255" max="255" value="0">
+            </div>
+            <div class="slider-group">
+                <label style="color:#22c55e">G</label>
+                <input type="range" id="chG" min="-255" max="255" value="0" style="accent-color:#22c55e">
+                <input class="val-input" id="chGVal" type="number" min="-255" max="255" value="0">
+            </div>
+            <div class="slider-group">
+                <label style="color:#3b82f6">B</label>
+                <input type="range" id="chB" min="-255" max="255" value="0" style="accent-color:#3b82f6">
+                <input class="val-input" id="chBVal" type="number" min="-255" max="255" value="0">
+            </div>
+            <div class="slider-group">
+                <label>☀</label>
+                <input type="range" id="brightness" min="-100" max="100" value="0">
+                <input class="val-input" id="brightVal" type="number" min="-100" max="100" value="0">
+            </div>
+            <div class="slider-group">
+                <label>◐</label>
+                <input type="range" id="contrast" min="-100" max="100" value="0">
+                <input class="val-input" id="contrastVal" type="number" min="-100" max="100" value="0">
+            </div>
+            <div class="slider-group">
+                <label>🎨</label>
+                <input type="range" id="saturation" min="-100" max="100" value="0">
+                <input class="val-input" id="satVal" type="number" min="-100" max="100" value="0">
+            </div>
+            <div class="slider-group">
+                <label>🌡</label>
+                <input type="range" id="temperature" min="-100" max="100" value="0">
+                <input class="val-input" id="tempVal" type="number" min="-100" max="100" value="0">
+            </div>
+            <div id="selHistory" style="margin-top:8px;display:none">
+                <div style="font-size:11px;color:#888;margin-bottom:4px">編輯過的選區（點按還原）</div>
+                <div id="selHistoryList" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+            </div>
+            <button class="secondary" onclick="resetAdjustments(); drawImage();">重置全部</button>
+        </div>
+
+        <!-- Filters -->
+        <div class="panel">
+            <div class="panel-title">濾鏡效果</div>
+            <div class="tag-row">
+                <span class="tag" onclick="applyFilter('none')">原始</span>
+                <span class="tag" onclick="applyFilter('grayscale')">灰階</span>
+                <span class="tag" onclick="applyFilter('sepia')">懷舊</span>
+                <span class="tag" onclick="applyFilter('invert')">反轉</span>
+                <span class="tag" onclick="applyFilter('vintage')">復古</span>
+                <span class="tag" onclick="applyFilter('cold')">冷色調</span>
+                <span class="tag" onclick="applyFilter('warm')">暖色調</span>
+                <span class="tag" onclick="applyFilter('dramatic')">戲劇</span>
             </div>
         </div>
 
@@ -375,99 +481,6 @@
                 <span class="tag" data-preset="lime" onclick="setGreenPreset('lime')">黃綠</span>
                 <span class="tag" data-preset="teal" onclick="setGreenPreset('teal')">青綠</span>
             </div>
-            <div style="display:flex;gap:4px;margin-top:8px">
-                <button id="btnSampleGreen" class="secondary" onclick="toggleGreenSampling()" style="margin:0"><span class="shortcut">S</span>🎯 點擊取樣綠色</button>
-                <button class="secondary" onclick="clearGreenSamples()" style="margin:0;flex:0 0 74px">🗑 清除</button>
-            </div>
-            <div id="sampleInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
-            <div style="display:flex;gap:4px;margin-top:8px">
-                <button id="btnExcludeGreen" class="secondary" onclick="toggleGreenExcluding()" style="margin:0"><span class="shortcut">X</span>🚫 手動排除</button>
-                <button class="secondary" onclick="clearGreenExcludes()" style="margin:0;flex:0 0 74px">🗑 清除</button>
-            </div>
-            <div id="excludeInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
-            <div style="display:flex;gap:4px;margin-top:8px">
-                <button id="btnManualGreen" class="secondary" onclick="toggleGreenManualPaint()" style="margin:0"><span class="shortcut">A</span>✏️ 手動塗綠色</button>
-                <button id="btnManualErase" class="secondary" onclick="toggleGreenManualErase()" style="margin:0"><span class="shortcut">A</span>🧽 擦除</button>
-                <button class="secondary" onclick="undoGreenManual()" style="margin:0;flex:0 0 74px">↺ 復原</button>
-                <button class="secondary" onclick="clearGreenManual()" style="margin:0;flex:0 0 74px"><span class="shortcut">Q</span>🗑 清除</button>
-            </div>
-            <div id="manualInfo" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
-            <div class="brush-size-row">
-                <label for="greenManualSize">標記粗細</label>
-                <input type="range" id="greenManualSize" min="1" max="60" value="8" oninput="setGreenManualSize(this.value)">
-                <input class="val-input" id="greenManualSizeVal" type="number" min="1" max="60" value="8" onchange="setGreenManualSize(this.value)">
-            </div>
-            <button id="btnDetectGreen" class="secondary" onclick="toggleGreenHighlight()"><span class="shortcut">D</span>🔍 偵測綠色</button>
-            <div class="brush-size-row">
-                <label for="greenHighlightColor">標記顏色</label>
-                <input type="color" id="greenHighlightColor" value="#ff00ff" oninput="setGreenHighlightColor(this.value)" style="flex:0 0 32px;height:26px;padding:0;background:none;border:1px solid #555">
-                <span style="font-size:9px;color:#666">選易看清的顏色</span>
-            </div>
-            <div id="greenCount" style="font-size:11px;color:#aaa;margin-bottom:6px;text-align:center"></div>
-            <button onclick="greenToRed()"><span class="shortcut">G</span>🔴 綠色轉紅色</button>
-            <button onclick="enhancedGreenToRed()" style="background:#b91c1c"><span class="shortcut">⇧G</span>🔴 加強版綠轉紅（完整）</button>
-            <div style="font-size:10px;color:#888">加強版：放寬色相範圍、含陰影與邊緣暈染，並把偵測到的綠色全部改為紅色。</div>
-        </div>
-
-        <!-- Adjustments -->
-        <div class="panel">
-            <div class="panel-title">影像調整 <span style="font-size:10px;color:#888;font-weight:400" id="adjustScopeLabel">(全圖)</span></div>
-            <div class="slider-group">
-                <label style="color:#ef4444">R</label>
-                <input type="range" id="chR" min="-255" max="255" value="0" style="accent-color:#ef4444">
-                <input class="val-input" id="chRVal" type="number" min="-255" max="255" value="0">
-            </div>
-            <div class="slider-group">
-                <label style="color:#22c55e">G</label>
-                <input type="range" id="chG" min="-255" max="255" value="0" style="accent-color:#22c55e">
-                <input class="val-input" id="chGVal" type="number" min="-255" max="255" value="0">
-            </div>
-            <div class="slider-group">
-                <label style="color:#3b82f6">B</label>
-                <input type="range" id="chB" min="-255" max="255" value="0" style="accent-color:#3b82f6">
-                <input class="val-input" id="chBVal" type="number" min="-255" max="255" value="0">
-            </div>
-            <div class="slider-group">
-                <label>☀</label>
-                <input type="range" id="brightness" min="-100" max="100" value="0">
-                <input class="val-input" id="brightVal" type="number" min="-100" max="100" value="0">
-            </div>
-            <div class="slider-group">
-                <label>◐</label>
-                <input type="range" id="contrast" min="-100" max="100" value="0">
-                <input class="val-input" id="contrastVal" type="number" min="-100" max="100" value="0">
-            </div>
-            <div class="slider-group">
-                <label>🎨</label>
-                <input type="range" id="saturation" min="-100" max="100" value="0">
-                <input class="val-input" id="satVal" type="number" min="-100" max="100" value="0">
-            </div>
-            <div class="slider-group">
-                <label>🌡</label>
-                <input type="range" id="temperature" min="-100" max="100" value="0">
-                <input class="val-input" id="tempVal" type="number" min="-100" max="100" value="0">
-            </div>
-            <div id="selHistory" style="margin-top:8px;display:none">
-                <div style="font-size:11px;color:#888;margin-bottom:4px">編輯過的選區（點按還原）</div>
-                <div id="selHistoryList" style="display:flex;flex-wrap:wrap;gap:4px"></div>
-            </div>
-            <button class="secondary" onclick="resetAdjustments(); drawImage();">重置全部</button>
-            <button style="background:#7c3aed" onclick="revertToOriginal()"><span class="shortcut">Ctrl+Shift+F</span>🔙 回到原圖</button>
-        </div>
-
-        <!-- Filters -->
-        <div class="panel">
-            <div class="panel-title">濾鏡效果</div>
-            <div class="tag-row">
-                <span class="tag" onclick="applyFilter('none')">原始</span>
-                <span class="tag" onclick="applyFilter('grayscale')">灰階</span>
-                <span class="tag" onclick="applyFilter('sepia')">懷舊</span>
-                <span class="tag" onclick="applyFilter('invert')">反轉</span>
-                <span class="tag" onclick="applyFilter('vintage')">復古</span>
-                <span class="tag" onclick="applyFilter('cold')">冷色調</span>
-                <span class="tag" onclick="applyFilter('warm')">暖色調</span>
-                <span class="tag" onclick="applyFilter('dramatic')">戲劇</span>
-            </div>
         </div>
 
         <!-- Palette -->
@@ -483,16 +496,7 @@
             <canvas id="histogramCanvas" width="228" height="60"></canvas>
         </div>
 
-        <!-- Undo / Redo -->
-        <div class="panel">
-            <div class="panel-title">操作歷史 <span style="font-size:10px;color:#888;font-weight:400" id="historyInfo"></span></div>
-            <div style="display:flex;gap:4px">
-                <button class="secondary" onclick="undo()" id="btnUndo" style="flex:1">↩ 撤回</button>
-                <button class="secondary" onclick="redo()" id="btnRedo" style="flex:1">重做 ↪</button>
-            </div>
-            <div style="font-size:11px;color:#666;margin-top:4px">Ctrl+Z 撤回 · Ctrl+Y 重做</div>
-        </div>
-    </aside>
+        </aside>
 
     <main class="canvas-area" id="canvasArea">
         <div class="drop-zone" id="dropZone">
